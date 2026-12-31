@@ -33,13 +33,15 @@ function paint() {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 export const shopU = { value: 0 };
-const buf = { p: [], n: [], t: [], u: [], z: [] };
+let buf = { p: [], n: [], t: [], u: [], z: [] };
 // One opening in a wall: centre, size, facing angle, kind
 export function room(x, y, z, w, h, ry, kind, seed) { const c = Math.cos(ry), s = Math.sin(ry); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { buf.p.push(x + a * w / 2 * c, y + b * h / 2, z - a * w / 2 * s); buf.n.push(s, 0, c); buf.u.push((a + 1) / 2 * w, (b + 1) / 2 * h); buf.z.push(w, h, kind, seed); } }
+export function takeRooms(fn) { const o = buf; buf = { p: [], n: [], t: [], u: [], z: [] }; fn(); const r = buf; buf = o; return r.p.length ? roomGeo(r) : null; }
+function roomGeo(buf) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(buf.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(buf.n, 3)); g.setAttribute('ru', new THREE.Float32BufferAttribute(buf.u, 2)); g.setAttribute('rz', new THREE.Float32BufferAttribute(buf.z, 4)); return g; }
 export function buildRooms(scene, occlude) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(buf.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(buf.n, 3)); g.setAttribute('ru', new THREE.Float32BufferAttribute(buf.u, 2)); g.setAttribute('rz', new THREE.Float32BufferAttribute(buf.z, 4));
+  const g = roomGeo(buf);
   const m = occlude(new THREE.MeshStandardMaterial({ roughness: .9 })), prev = m.onBeforeCompile, tex = { value: paint() }; m.onBeforeCompile = (s, r) => { prev(s, r); s.uniforms.uR = tex; s.uniforms.uN = shopU;
-    s.vertexShader = 'attribute vec2 ru;attribute vec4 rz;varying vec2 vRu;flat varying vec4 vRz;varying vec3 vRd;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRu=ru;vRz=rz;{vec3 e=position-cameraPosition;vRd=vec3(dot(e,vec3(normal.z,0.,-normal.x)),e.y,-dot(e,normal));}');
+    s.vertexShader = 'attribute vec2 ru;attribute vec4 rz;varying vec2 vRu;flat varying vec4 vRz;varying vec3 vRd;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvRu=ru;vRz=rz;{vec3 wq=position,wn=normal;\n#ifdef USE_INSTANCING\nwq=(instanceMatrix*vec4(position,1.)).xyz;wn=mat3(instanceMatrix)*normal;\n#endif\nvec3 e=wq-cameraPosition;vRd=vec3(dot(e,vec3(wn.z,0.,-wn.x)),e.y,-dot(e,wn));}');
     s.fragmentShader = 'varying vec2 vRu;flat varying vec4 vRz;varying vec3 vRd;uniform sampler2D uR;uniform float uN;vec3 rmC;vec4 rmT(float n,vec2 u,vec2 gx,vec2 gy){u=clamp(u,.004,.996);return textureGrad(uR,vec2(mod(n,4.)+u.x,4.-floor(n/4.)-1.+u.y)/4.,gx,gy);}\n' + s.fragmentShader.replace('#include <color_fragment>', `{
 vec3 d=vRd;d.z=max(d.z,.02);vec2 S=vRz.xy;float D=3.1,k=vRz.z;vec2 gx=dFdx(vRu)/S/4.,gy=dFdy(vRu)/S/4.;
 vec3 t=vec3((d.x>0.?S.x-vRu.x:-vRu.x)/(abs(d.x)<1e-4?1e-4:d.x),(d.y>0.?S.y-vRu.y:-vRu.y)/(abs(d.y)<1e-4?1e-4:d.y),D/d.z);float m=min(t.x,min(t.y,t.z));vec3 h=vec3(vRu,0.)+d*m;vec3 c;float dep=clamp(h.z/D,0.,1.);

@@ -64,7 +64,7 @@ export const LOC = {
   falls1: [230, 208], falls2: [350, 124], falls3: [436, 150], falls4: [165, 212], toll: [-360, 26], pera: [-210, 6], pera2: [-300, 24],
   pent: [-510, 1], mall: [-575, 32], museum: [-510, 34], studio: [-575, 2], club: [-575, -70], incubator: [-510, -70], garage: [-466, 60], parking: [-452, -22], cinnamon: [-510, 110],
   galle: [-641, 20], port: [-638, 160], yacht: [-628, 140], ramp: [-650, 140], negombo: [-640, -96], airport: [-466, -180], runway0: [-560, -225], runway1: [-365, -225],
-  dup: [-540, 60], exp1: [-100, 255], exp2: [-220, 280], exp3: [-360, 245], exp4: [-480, 175], south: [0, 185], scrap: [165, 115], lab: [150, 72], train: [6000, 0], ...LOC2,
+  dup: [-540, 60], exp1: [-100, 255], exp2: [-220, 280], exp3: [-360, 245], exp4: [-480, 175], south: [0, 185], scrap: [165, 115], lab: [150, 72], train: [40000, 0], ...LOC2,
 };
 export const L = k => { const a = Array.isArray(k) ? k : LOC[k] || NODES[k]; if (!a) throw new Error('No location ' + k); return { x: a[0], z: a[1] }; };
 

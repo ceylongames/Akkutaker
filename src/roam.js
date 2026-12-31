@@ -48,7 +48,7 @@ function makeGold() {
 export const goldCount = () => [Object.keys(G.save.gold || {}).length, gold?.length || 62];
 
 // ---------- Discovering places ----------
-const AREAS = [...TOWNS.map(t => [t[0], SI[t[0]], t[2], t[3], Math.max(t[4], t[5]) * 34 + 25]), ['kandy', 'මහනුවර', 0, 0, 170], ['col', 'කොළඹ', -545, 20, 130], ['nuw', 'නුවරඑළිය', 404, 176, 45], ['ell', 'ඇල්ල', 420, 262, 45], ['sig', 'සීගිරිය', 560, -960, 75], ['wend', 'ලෝකාන්තය', 720, 520, 45], ['sinh', 'සිංහරාජය', 330, 860, 80], ['matt', 'මත්තල ගුවන් තොටුපළ', 1420, 830, 80], ['knu', 'නකල්ස් කඳුවැටිය', 620, -330, 90], ['mih', 'මිහින්තලේ', 195, -1010, 45], ['yal', 'යාල', 72, 338, 60], ['neg', 'මීගමුව', -640, -96, 45], ['adm', 'ශ්‍රී පාදය', 300, 320, 40]];
+export const AREAS = [...TOWNS.map(t => [t[0], SI[t[0]], t[2], t[3], Math.max(t[4], t[5]) * 34 + 25]), ['kandy', 'මහනුවර', 0, 0, 170], ['col', 'කොළඹ', -545, 20, 130], ['nuw', 'නුවරඑළිය', 404, 176, 45], ['ell', 'ඇල්ල', 420, 262, 45], ['sig', 'සීගිරිය', 560, -960, 75], ['wend', 'ලෝකාන්තය', 720, 520, 45], ['sinh', 'සිංහරාජය', 330, 860, 80], ['matt', 'මත්තල ගුවන් තොටුපළ', 1420, 830, 80], ['knu', 'නකල්ස් කඳුවැටිය', 620, -330, 90], ['mih', 'මිහින්තලේ', 195, -1010, 45], ['yal', 'යාල', 72, 338, 60], ['neg', 'මීගමුව', -640, -96, 45], ['adm', 'ශ්‍රී පාදය', 300, 320, 40]];
 const QUIP = { ku: 'ඇතාට ගරු කරන්න.', ch: 'හැම කකුළුවෙක්ම මහත්තයෙක්.', an: 'සෙරෙප්පු පරිස්සං.', ja: 'අඹ රසයි. අව්ව සැරයි.', da: 'ලූනු මිල: විචල්‍යයි.', po: 'රජවරු ගියා. ටුවරිස්ට් ආවා.', tr: 'බත් පාර්සලේ අතේම තියාගන්න.', ba: 'මාළුවො පවා සිංදු කියනවා.', ar: 'රැල්ල එනකං ඉමු.', bd: 'කෝච්චිය ළඟයි. පැය දෙකයි.', hm: 'වරාය ඇත. නැව් නැත.', mt: 'මී කිරි අගනුවර.', ga: '1588 ඉඳන් පාර්කින් නෑ.', hi: 'කැස්බෑවො නිදි.', ka: 'මැංගුස් වාරෙ.', ra: 'දිලිසෙන හැමදේම වීදුරු.', kandy: 'වැව් රවුමේ ආදරේ කරන්න එපා.', col: 'මුහුද නොමිලේ. පාර්කින් නෑ.', nuw: 'සීතලයි. තේ බීපන්.', ell: 'හැමෝම පාලමේ ෆොටෝ ගන්නවා.', sig: 'පඩි 1200යි. ලිෆ්ට් නෑ.', wend: 'මෙතනින් එහා මුකුත් නෑ.', sinh: 'කූඩැල්ලො සාදරයෙන් පිළිගනී.', matt: 'මොනරු ටර්මිනල් 1.', knu: 'සිග්නල් නෑ. සැනසීම තියෙනවා.', mih: 'තව පඩි.', yal: 'කොටියට කතා කරන්න එපා.', neg: 'මාළු සුවඳ නොමිලේ.', adm: 'නගින්න. දණිස්ස පස්සෙ බලමු.' };
 
 // ---------- Things that happen on the road ----------
@@ -88,7 +88,7 @@ export function endEvent() { R.ev?.npc?.remove(); R.ev = null; R.evT = rand(80, 
 // ---------- Per-frame, only while no mission is running ----------
 let slow = 0;
 export function roam(dt) {
-  const p = G.player, s = G.save; s.seen ||= {}; s.gold ||= {}; if (!gold) makeGold(); if (G.talking || p.hp <= 0 || p.x > 4000) return;
+  const p = G.player, s = G.save; s.seen ||= {}; s.gold ||= {}; if (!gold) makeGold(); if (G.talking || p.hp <= 0 || p.x > 20000) return;
   if (!R.open && (R.t -= dt) < 0 && !stars()) { const n = nextMain(); if (n?.id === '1-1') { R.open = true; return startMission(n, { tp: false }); } openStory(); }
   // Bananas: only the ones close by exist as objects
   if ((slow -= dt) < 0) { slow = .4; for (const g of gold) { const d = dist(g, p), on = d < 130 && !s.gold[g.i]; if (on && !g.o) { g.o = iconProp('🍌'); g.o.scale.multiplyScalar(1.35); g.o.position.set(g.x, groundY(g.x, g.z, 99) + 1.1, g.z); scene.add(g.o); near.push(g); } else if (!on && g.o) { scene.remove(g.o); g.o = null; near.splice(near.indexOf(g), 1); } }

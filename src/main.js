@@ -7,7 +7,7 @@ import { sceneCam, sceneTick, montage } from './cine.js';
 import { PROLOGUE } from './story.js';
 import { UI, THREE, G, L, LOC, clamp, lerp, rand, hyp, dist, angDiff, loadSave, freshSave, writeSave, stars, OPT } from './config.js';
 import { AU } from './audio.js';
-import { solidAt, route, collide, buildWorld, updateWorld, W, U, terrainH, groundY, walls, boxes, isWater, roadLift, roadGap, nearestEdge } from './world.js';
+import { solidAt, route, collide, buildWorld, updateWorld, W, U, terrainH, groundY, walls, boxes, isWater, roadLift, roadGap, nearestEdge, nodes, edges, home } from './world.js';
 import { Foe, Ped, Player, initParticles, updateParticles, updateFx, collideVehicles, beamM, lampM, shake, leaves, explode, confetti } from './entities.js';
 import { initGfx, sizeGfx, renderFrame, updateEnvMap, makeSky, skyU, GU, POST } from './gfx.js';
 import { stepProps, loose } from './physics.js';
@@ -18,6 +18,8 @@ import { workKey, begin, ACTS } from './acts.js';
 import { WU, waveY, ripple } from './water.js'; import * as FX from './fx.js'; import { shopU } from './shops.js'; import { FU } from './fx.js';
 import { fishStep } from './fishing.js';
 import { MIS, MAIN } from './missions.js';
+import { farTick, farStats } from './far.js';
+import { FT, farC, high, dryness, woods, paddy } from './farmap.js';
 import { buildStores, storeTick, STORES, buyCar, buyGun, carPic, gunPic } from './stores.js';
 import { gunTick, gunSt, gunKey, cycleGun, canShoot, foeGun, giveGun, GUNS, cast } from './guns.js';
 import './ui.js';
@@ -105,7 +107,7 @@ export function tick(dt) {
     p.update(dt); updateAI(dt); for (const v of G.vehicles) v.update(dt); collideVehicles(); stepProps(dt); if (p.veh) { p.x = p.veh.x; p.z = p.veh.z; p.y = p.veh.y; } for (const q of G.peds) q.think(dt); for (const f of G.foes) f.think(dt); gunTick(dt); storeTick(dt); if (G.keys.e && !eUsed && !slamD && p.aura && G.save.v2 && G.t - eT > .42) { slamD = true; p.slam(); } updateFx(dt); updateEngine(dt);
   }
   if (G.partyT > 0) { G.partyT -= dt; if (G.paused && !p.veh) { p.vx = p.vz = 0; p.place(dt); for (const q of G.peds) if (dist(q, p) < 26 && !q.koT) { q.vx = q.vz = 0; q.act = q.act && /dance|cheer|clap/.test(q.act) ? q.act : ['cheer', 'clap', 'dance2', 'dance3'][Math.random() * 4 | 0]; q.joy = 2.5; q.faceA = Math.atan2(p.x - q.x, p.z - q.z); q.place(dt); } if ((G.cfT = (G.cfT || 0) - dt) < 0) { G.cfT = .16; confetti(p.x, p.y, p.z, 9); } } if (G.partyT <= 0 && /dance|cheer/.test(p.act || '')) p.act = null; }
-  sceneTick(dt); updateParticles(dt); updateWorld(dt); updateEnv(dt); updateCamera(dt); sky.position.copy(cam.position); UI.update(dt); AU.music(pickMusic()); AU.update(dt);
+  sceneTick(dt); updateParticles(dt); updateWorld(dt); farTick(dt); updateEnv(dt); updateCamera(dt); sky.position.copy(cam.position); UI.update(dt); AU.music(pickMusic()); AU.update(dt);
 }
 G.player = new Player(...Object.values(L('home'))); G.player.y = groundY(G.player.x, G.player.z, 0); UI.init(); G.hour = 22; UI.menu(true); document.body.classList.add('ready');
 // Quality steps down on its own if the frame rate drops: resolution, then anti-aliasing and shadows, then grass
@@ -113,4 +115,4 @@ let q = 0; function setQuality(n) { q = n; renderer.setPixelRatio(n ? 1 : Math.m
 function stepDown() { slow = 0; if (q < 3) setQuality(q + 1); }
 const draw = () => { const v = G.player.veh; POST.speed = v ? clamp((Math.abs(v.vf) - 26) / 45) * (v.nitro ? 1.5 : .8) : 0; renderFrame(scene, cam); if (G.snap) { const f = G.snap; G.snap = null; f(canvas.toDataURL('image/jpeg', .7)); } };
 let lastT = performance.now(), slow = 0; function frame(t) { requestAnimationFrame(frame); const raw = (t - lastT) / 1000, dt = clamp(raw, 0, .05); lastT = t; if (G.manual) return; tick(dt); draw(); if (raw < .2) slow = lerp(slow, dt, .015); if (slow > .028 && G.t > 6 && !document.hidden) stepDown(); } requestAnimationFrame(frame);
-if (/[?&]debug/.test(location.search)) window.AK = { STORES, buyCar, buyGun, carPic, gunPic, Foe, gunSt, giveGun, GUNS, cast, Ped, waveY, ripple, FX, explode, walls, boxes, roadGap, nearestEdge, terrainH, loose, leaves, isWater, roadLift, camTick: updateCamera, begin, EVENTS, ACTS, fishStep, workKey, R, JOBS, RACES, FISHING, bus, headshot, addVehicle, G, UI, AU, tick, startMission, press, release, renderer, scene, cam, setHeat, render: draw, POST, W, setQuality, continueGame, newGame, L, teleport, next, fail, MIS, MAIN, route, LOC, collide, groundY, Model, iconProp, THREE };
+if (/[?&]debug/.test(location.search)) window.AK = { sky, FT, farStats, farC, high, dryness, woods, paddy, home, nodes, edges, STORES, buyCar, buyGun, carPic, gunPic, Foe, gunSt, giveGun, GUNS, cast, Ped, waveY, ripple, FX, explode, walls, boxes, roadGap, nearestEdge, terrainH, loose, leaves, isWater, roadLift, camTick: updateCamera, begin, EVENTS, ACTS, fishStep, workKey, R, JOBS, RACES, FISHING, bus, headshot, addVehicle, G, UI, AU, tick, startMission, press, release, renderer, scene, cam, setHeat, render: draw, POST, W, setQuality, continueGame, newGame, L, teleport, next, fail, MIS, MAIN, route, LOC, collide, groundY, Model, iconProp, THREE };

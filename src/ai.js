@@ -34,7 +34,7 @@ const FAST = { racebike: 14, muscle: 7, bus: 7, ambulance: 8, tractor: -5, class
 const crowd = (x, z) => pick(z < -1300 ? ['civ0', 'civ1', 'civ2', 'civ4', 'civ7', 'civ9', 'civ10', 'civ14'] : Math.abs(x - 1690) < 160 && z > 300 || x < -380 && z > 900 ? ['civ4', 'civ5', 'civ6', 'civ12', 'civ13', 'civ3', 'civ0'] : x < -430 ? ['civ2', 'civ3', 'civ4', 'civ5', 'civ8', 'civ8', 'civ14', 'civ10', 'civ12'] : ['civ0', 'civ1', 'civ2', 'civ3', 'civ4', 'civ6', 'civ7', 'civ9', 'civ11', 'civ13', 'civ14']);
 let sT = 0, pT = 0, cT = 0;
 export function updateAI(dt) {
-  const p = G.player, set = p.x > 4000 || G.arena?.set;
+  const p = G.player, set = p.x > 20000 || G.arena?.set;
   // traffic population
   if ((sT -= dt) < 0) { sT = .35; const n = G.vehicles.filter(v => v.npc).length; if (!set && !G.muteTraffic && n < 15) { const r = roadPoint(78, 165); if (r) { const t = Math.random() < .35 && !URBAN.has(nodes[r.a].k + '-' + nodes[r.b].k) && !URBAN.has(nodes[r.b].k + '-' + nodes[r.a].k) ? pick(TR) : pick(TT); addVehicle(t, r.x, r.z, r.h, { npc: true, ai: { k: 'traffic', a: r.a, b: r.b, sp: rand(12, 18) + (FAST[t] || 0), wild: (t === 'bus' || t === 'racebike') && Math.random() < .3 } }); } }
     for (const v of G.vehicles) if (!v.keep && v !== p.veh && dist(v, p) > (v.npc || v.cop ? 190 : 260)) v.remove();
