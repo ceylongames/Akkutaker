@@ -1,0 +1,2 @@
+// Packs the finished clips into voices.json for the build
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'; const v = {}; for (const f of readdirSync('si/clips')) if (f.endsWith('.mp3')) v[f.slice(0, -4)] = readFileSync('si/clips/' + f).toString('base64'); writeFileSync('voices.json', JSON.stringify(v)); console.log(Object.keys(v).length, 'clips', (JSON.stringify(v).length / 1e6).toFixed(1), 'MB');

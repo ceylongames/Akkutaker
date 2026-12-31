@@ -1,0 +1,9 @@
+node_modules/
+.claude/
+.DS_Store
+# built page: GitHub Actions makes it
+akuteka.html
+# raw voice recordings and backups, not needed by the game
+si/rec/
+si/batches.before-merge.json
+si/lines.old.json

@@ -1,0 +1,5 @@
+// Bundles src/ + Three.js r160 into one self-contained akuteka.html
+import { build } from 'esbuild'; import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+const r = await build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'esm', write: false, target: 'es2022', charset: 'utf8' });
+const js = r.outputFiles[0].text.replace(/<\/script/g, '<\\/script'); const css = readFileSync('src/style.css', 'utf8');
+const out = readFileSync('src/index.html', 'utf8').replace('/*CSS*/', () => css).replace('/*JS*/', () => js).replace('/*VX*/', () => existsSync('voices.json') ? 'window.VX=' + readFileSync('voices.json', 'utf8') : '').replace('<!--PEOPLE-->', () => [...(existsSync('people') ? readdirSync('people') : [])].filter(f => f.endsWith('.gz')).map(f => `<script type="text/plain" id="${f.startsWith('an-') ? '' : 'p-'}${f.split('.')[0]}">${readFileSync('people/' + f).toString('base64')}</script>`).join('\n')); writeFileSync('akuteka.html', out); console.log('akuteka.html', (out.length / 1024 | 0) + ' KB');

@@ -1,0 +1,7 @@
+// Drives the drift step with keys only: full throttle, steer, tap the handbrake; turn back in when leaving the ring.
+window.runDrift = async (id, max = 200) => { const A = AK, G = A.G; G.fast = G.manual = G.noAutoPause = true; if (G.mode !== 'play') A.continueGame(); A.UI.resetTalk(); A.UI.hideModal(); G.m = null; A.startMission(id); let sim = 0, real = performance.now(), best = 0; const ad = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  while (sim < max && G.m) { const s = G.m.s, p = G.player, K = G.keys; if (G.talking) { A.UI.key('KeyE'); A.UI.key('KeyX'); A.UI.advance(); }
+    else if (s?.t === 'get') { const o = s.spots.find(o => !o.done); if (o) A.teleport(o.x, o.z); K.e = true; }
+    else if (s?.t === 'drift') { K.e = false; if (p.veh !== s.v) { A.teleport(s.v.x + 3, s.v.z); p.enter(s.v); } const v = s.v, d = Math.hypot(v.x - s.c.x, v.z - s.c.z), a = ad(v.h, Math.atan2(s.c.x - v.x, s.c.z - v.z)); K.up = true; K.left = d > s.r * .6 ? a > 0 : true; K.right = !K.left; K.space = v.vf > 11 && (sim * 20 | 0) % 24 < 9; best = s.acc; }
+    A.tick(.05); sim += .05; if (performance.now() - real > 25) { await new Promise(r => setTimeout(r, 0)); real = performance.now(); } }
+  const r = [G.m ? 'TIMEOUT' : 'WIN', id, sim.toFixed(0) + 's', best.toFixed(1), G.m?.s?.secs, G.player.veh && [G.player.veh.x | 0, G.player.veh.z | 0, G.player.veh.hp]]; G.keys = {}; G.m = null; G.manual = G.fast = false; return r; };

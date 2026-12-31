@@ -1,0 +1,38 @@
+// ============ VEHICLE BODYWORK: lofted panels, glasshouse, wheels, car paint ============
+import { THREE, clamp, lerp } from './config.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+const rb = {}; export const rbox = (x, y, z) => { const m = Math.min(x, y, z); if (m < .22) return null; const k = [x, y, z].map(v => v.toFixed(2)).join(); return rb[k] ||= (() => { const g = new RoundedBoxGeometry(x, y, z, 2, Math.min(.16, m * .22)); return g.index ? g.toNonIndexed() : g; })(); };
+// Smooth surface through a grid of points; keep(i,j) picks which cells to emit so one surface can mix paint and glass.
+function sheet(G, keep, closed, flat = [0, 1, 0]) {
+  const n = G.length, m = G[0].length, N = G.map((r, i) => r.map((p, j) => { const a = G[Math.min(n - 1, i + 1)][j], b = G[Math.max(0, i - 1)][j], c = r[closed ? (j + 1) % m : Math.min(m - 1, j + 1)], d = r[closed ? (j + m - 1) % m : Math.max(0, j - 1)], ux = a[0] - b[0], uy = a[1] - b[1], uz = a[2] - b[2], vx = c[0] - d[0], vy = c[1] - d[1], vz = c[2] - d[2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z); return l < 1e-7 ? flat : [x / l, y / l, z / l]; }));
+  const P = [], Q = []; for (let i = 0; i < n - 1; i++) for (let j = 0; j < (closed ? m : m - 1); j++) { if (keep && !keep(i, j)) continue; const k = (j + 1) % m; for (const [a, b] of [[i, j], [i + 1, j], [i + 1, k], [i, j], [i + 1, k], [i, k]]) { P.push(...G[a][b]); Q.push(...N[a][b]); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Q, 3)); return g;
+}
+const prof = (pts, z) => { if (z <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (z <= pts[i][0]) { let t = (z - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]); t = t * t * (3 - 2 * t) * .5 + t * .5; return lerp(pts[i - 1][1], pts[i][1], t); } return pts[pts.length - 1][1]; };
+// add(geo, colour, kind) where kind 0 paint · 1 glass · 2 rubber/plastic · 3 metal
+export function carBody(add, { w, l, deck, cab, bot = .5, wheel, col, roof = col, tall }) {
+  const hw = w / 2, WR = .8, st = []; for (let z = -l; z <= l + .001; z += l / 34) st.push(z);
+  const rows = st.map(z => { const e = Math.abs(z) / l, pl = 1 - .16 * Math.max(0, (e - .78) / .22) ** 2, top = prof(deck, z), dz = Math.min(...wheel.map(q => Math.abs(z - q))), arch = dz < WR ? .62 + Math.sqrt(WR * WR - dz * dz) : 0, fl = .07 * clamp(1.35 - dz / WR), W = hw * pl + fl, b = bot + .22 * Math.max(0, (e - .88) / .12), cr = .05; const L = [[W * .9, b], [W, b + .14], [W * 1.015, lerp(b, top, .45)], [W * .985, top - .34], [W * .955, top - .14], [W * .9, top - .045], [W * .78, top], [W * .4, top + cr], [0, top + cr * 1.3]].map(([x, y], i) => [x, i < 6 ? Math.max(y, Math.min(arch, top - .1 + i * .012)) : y, z]); return [...L, ...L.slice(0, -1).reverse().map(([x, y, q]) => [-x, y, q])]; });
+  add(sheet(rows), col, 0); for (const [r, s] of [[rows[0], -1], [rows[rows.length - 1], 1]]) { const z = r[0][2], m = r.length, mid = r.map(p => [p[0] * .8, lerp(p[1], 1, .22), z + s * .1]), c = r.map(() => [0, .95, z + s * .13]); add(sheet(s > 0 ? [r, mid, c] : [c, mid, r], null, false, [0, 0, s]), col, 0); }
+  // dark underbody and wheel wells
+  const ub = new THREE.BoxGeometry(w * .8, .5, l * 1.86).toNonIndexed(); ub.translate(0, bot + .28, 0); add(ub, '#0b0b0e', 2); for (const z of wheel) { const c = new THREE.CylinderGeometry(WR + .02, WR + .02, w * .93, 20, 1, true, -Math.PI / 2, Math.PI).toNonIndexed(); c.rotateZ(Math.PI / 2); c.rotateX(-Math.PI / 2); c.computeVertexNormals(); }
+  if (!cab) return; // glasshouse: rounded ring at the belt line lofted to a smaller ring at the roof
+  const [f0, f1, r1, r0] = cab, yb = f0[1] - .06, yt = f1[1], LS = [0, .05, .3, .46, .53, .75, .95, 1], FS = [0, .04, .5, .96, 1], ring = (zf, zr, hx, y) => { // rounded rectangle: glass and pillars sit on fixed segments
+    const o = [], zc = (zf + zr) / 2, hz = (zf - zr) / 2, r = .26, side = (x0, z0, x1, z1, T) => T.forEach(t => o.push([lerp(x0, x1, t), y, zc + lerp(z0, z1, t)])), cor = (cx, cz, a0) => { for (let i = 1; i < 4; i++) { const a = a0 + i / 4 * Math.PI / 2; o.push([cx + Math.cos(a) * r, y, zc + cz + Math.sin(a) * r]); } }, X = hx - r, Z = hz - r, q = Math.PI / 2;
+    side(hx, -Z, hx, Z, LS); cor(X, Z, 0); side(X, hz, -X, hz, FS); cor(-X, Z, q); side(-hx, Z, -hx, -Z, LS); cor(-X, -Z, 2 * q); side(-X, -hz, X, -hz, FS); cor(X, -Z, 3 * q); return o; };
+  const A = ring(f0[0], r0[0], hw * .87, yb), B = ring(f1[0], r1[0], hw * (tall ? .78 : .7), yt), G = [0, .06, .5, .92, 1].map(t => A.map((p, j) => [lerp(p[0], B[j][0], t) + Math.sign(p[0]) * Math.sin(t * Math.PI) * .035, lerp(p[1], B[j][1], t), lerp(p[2], B[j][2], t)]));
+  const n = A.length, rev = r => r.slice().reverse(), GG = G.map(rev), kj = j => (2 * n - 2 - j) % n; // 8 side + 3 corner + 5 front points, twice
+  const isG = k => { k %= 19; return k < 8 ? k === 1 || k === 2 || k === 4 || k === 5 : k === 12 || k === 13; };
+  add(sheet(GG, (i, j) => i > 0 && i < 3 && isG(kj(j)), true), '#0c1216', 1); add(sheet(GG, (i, j) => i === 0 || i === 3 || !isG(kj(j)), true), col, 0);
+  const zc = (f1[0] + r1[0]) / 2, top = [1, .93, .7, .35, .03].map((k, i) => B.map(p => [p[0] * k, yt + [0, .07, .11, .125, .13][i], zc + (p[2] - zc) * k])).map(rev); add(sheet(top, null, true), roof, 0);
+}
+const lathe = (pts, seg) => { const g = new THREE.LatheGeometry(pts.map(([r, x]) => new THREE.Vector2(r, x)), seg).toNonIndexed(); g.rotateZ(Math.PI / 2); return g; };
+// Wheel: tyre with rounded shoulders + spoked rim, built once and shared
+export function wheelParts(add, wd = .5, moto) {
+  const h = wd / 2; add(lathe([[.42, -h * .92], [.56, -h], [.615, -h * .72], [.63, 0], [.615, h * .72], [.56, h], [.42, h * .92]], 30), '#17171a', 2); add(lathe([[.43, -h * .9], [.4, -h * .55], [.385, 0], [.4, h * .55], [.43, h * .9]], 24), '#8f959c', 3);
+  for (const s of [-1, 1]) { for (let i = 0; i < (moto ? 18 : 5); i++) { const g = new THREE.BoxGeometry(moto ? .016 : .07, .38, moto ? .016 : .13).toNonIndexed(); g.translate(s * h * (moto ? .2 : .62), .22, 0); g.rotateX(i / (moto ? 18 : 5) * Math.PI * 2); add(g, moto ? '#d5d9de' : '#b9bfc6', 3); } add(new THREE.CylinderGeometry(.1, .1, .08, 14).toNonIndexed().rotateZ(Math.PI / 2).translate(s * h * .68, 0, 0), '#5a5f66', 3); } if (!moto) add(new THREE.CylinderGeometry(.27, .27, .06, 20).toNonIndexed().rotateZ(Math.PI / 2), '#4a4d52', 3);
+}
+// One physical material for every vehicle surface; the vertex kind selects paint, glass, rubber or metal.
+export const paintMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .5, metalness: .12, clearcoat: 1, clearcoatRoughness: .05, side: THREE.DoubleSide, envMapIntensity: 1.1 });
+paintMat.onBeforeCompile = s => { s.vertexShader = 'attribute float mt;varying float vK;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=mt;'); s.fragmentShader = 'varying float vK;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vK<.5?roughness:vK<1.5?.06:vK<2.5?.82:.28;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vK<.5?metalness:vK<1.5?.3:vK<2.5?0.:.9;').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nif(vK>1.5)material.clearcoat=0.;\n#endif'); };
+const kc = {}; export const kindOf = c => kc[c] ??= (() => { if (/^#(26323d|0c1216|8fd9ee|8ff0ff|7fd3e8)$/.test(c)) return 1; if (/^#(ccc|bbb|ddd|777|333)$|^#(d5d9de|c9ced6|8d99ae)$/.test(c)) return 3; const h = {}; new THREE.Color(c).getHSL(h); return h.l < .2 && h.s < .4 ? 2 : 0; })();
