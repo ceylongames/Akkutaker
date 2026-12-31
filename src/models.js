@@ -89,6 +89,19 @@ export class Model {
       case 'carry': both(-.95, .02, -.75); break;
       case 'koka': R(ur, -1.5, 0, .05); R(fr, -.15); R(ul, .1, 0, -.7); R(fl, -1.5); R(H, .05, 0, .16); break;
       case 'type': both(-.8, -.12, -1.0); fr.rotation.x += S(a * 22) * .1; fl.rotation.x += S(a * 19) * .1; R(H, .25); break;
+      case 'reach': { const c = this.cp || 0; R(ur, -2.1 + S(c) * .35, 0, .1); R(fr, -.5); R(ul, -1.9 - S(c) * .35, 0, -.15); R(fl, -.55); R(H, -.18); break; }
+      case 'press': both(-1.75, .12, -.3); R(H, -.1); R(B, .08); break;
+      case 'spray': R(ur, -1.45, -(this.cp || 0) * .9, .05); R(fr, -.12); R(ul, .1, 0, -.35); R(fl, -1.2); break;
+      case 'photo': both(-1.35, -.3, -1.7); R(H, .04); break;
+      case 'knock': R(ur, -1.5, 0, .05); R(fr, -1.2 + S(a * 22) * .35); break;
+      case 'crouch': down(-.62); legs(-1.15, 1.75, .12); both(-.75, -.05, -.75); fr.rotation.x += S(a * 12) * .12; R(B, .42); R(H, -.05); break;
+      case 'tug': { const c = this.cp || 0; both(-1.25, .05, -.6); R(B, .1 - c * .16, c * .18); legs(-.35, .6, .12); down(-.12); break; }
+      case 'push': both(-1.5, .08, -.12); R(B, .5); R(H, -.35); this.th[0].rotation.x = -.55 + S(a * 5) * .45; this.th[1].rotation.x = -.55 - S(a * 5) * .45; R(this.sh[0], .7); R(this.sh[1], .7); down(-.14); break;
+      case 'rod': R(ur, -.85, 0, .05); R(fr, -.75); R(ul, -.75, 0, .12); R(fl, -1.05); break;
+      case 'chop': R(ur, -2.2 + Math.max(0, S(a * 7)) * 1.5, 0, .05); R(fr, -.5); R(ul, -.3, 0, -.2); R(fl, -.9); R(B, .14); break;
+      case 'climb': { const c = this.cp || 0; for (const i of [0, 1]) { const s = i ? 1 : -1, k = c * s; R(this.ua[i], -2.35 - k * .42, 0, s * -.12); R(this.fa[i], -.62 + k * .3); R(this.th[i], -1.25 + k * .38, 0, s * .5); R(this.sh[i], 1.75 - k * .3); } R(B, .08); R(H, -.3); break; }
+      case 'climbcut': R(ul, -2.3, 0, .1); R(fl, -.7); R(ur, -2.6 + Math.max(0, S(a * 8)) * .7, 0, .25); R(fr, -.5); legs(-1.3, 1.8, .5); R(H, -.45); break;
+      case 'rope': { const c = this.cp || 0; both(-2.85, .12, -.12); for (const i of [0, 1]) { const s = i ? 1 : -1; R(this.th[i], c * s * .34, 0, 0); R(this.sh[i], .1); } R(H, .22); break; }
       case 'hug': both(-1.25, -.15, -.7); break;
       case 'scared': both(-1.9, .25, -1.5); R(B, -.14 + S(a * 24) * .02); R(H, -.05); break;
     }

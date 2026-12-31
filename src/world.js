@@ -134,6 +134,7 @@ const SHOPS = [['Kottu Kade', 'කොත්තු කඩේ', '#e8532b'], ['Bata
 // ---------- Buildings ----------
 const WALLS = ['#f0d9a8', '#e8b98a', '#a9d0c5', '#f3c6b5', '#d9d2c2', '#f6e3a1', '#b9c8e0', '#e3a07c', '#c9d8a4'], CWALLS = ['#cfd8e3', '#9fb4c9', '#e4dccb', '#b7c9c4', '#d6c4b0', '#8ea2bb'], ROOF = ['#b5472e', '#a13d2a', '#8f3a30', '#c45a33'];
 const DARK = c => '#' + new THREE.Color(c).multiplyScalar(.62).getHexString();
+export const walls = []; // every real building, so posters, doors and boxes can sit on an actual wall
 function bld(x, z, w, d, h, face = 0, o = {}) {
   const ry = face * Math.PI / 2 + (o.ry || 0), y = o.y ?? terrainH(x, z), c = Math.cos(ry), s = Math.sin(ry), lp = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c], color = o.color || spick(WALLS);
   const P = (g, lx, ly, lz, sx, sy, sz, cl, rx, rz, ink) => { const [a, b] = lp(lx, lz); part(g, a, y + ly, b, sx, sy, sz, cl, ry, rx, rz, undefined, ink); };
@@ -144,7 +145,7 @@ function bld(x, z, w, d, h, face = 0, o = {}) {
   if (!o.plain) { P('box', 0, 1.6, d / 2, w * .72, 3, .35, '#3a3140', 0, 0, 0); const a = spick(['#d42b2b', '#1f8f5f', '#e8a317', '#2566b8', '#8a3fa0']), n = Math.max(3, Math.round(w * .8 / 1.6)); for (let i = 0; i < n; i++) P('box', (i + .5) / n * w * .84 - w * .42, 3.35, d / 2 + 1, w * .84 / n, .2, 2.3, i % 2 ? '#fff6e0' : a, .22, 0, 0); }
   if (h > 7.5 && !o.plain && !o.noWin && !o.sign) { P('box', 0, 3.75, d / 2 + .9, w * .8, .25, 1.9, DARK(color)); P('box', 0, 4.9, d / 2 + 1.8, w * .8, .12, .12, '#3a3a44'); for (let i = 0; i <= 8; i++) P('box', (i / 8 - .5) * w * .8, 4.35, d / 2 + 1.8, .1, 1.1, .1, '#3a3a44'); }
   if (o.sign) { const sw = Math.min(o.sw || 11, w * .95), [a, b] = lp(0, d / 2 + .5), sy = o.sy || Math.min(h - .9, 5.2); P('box', 0, sy, d / 2 + .22, sw + .3, sw / 4 + .3, .4, '#17121f', 0, 0, 0); sign(o.sign, a, y + sy, b, sw, ry); }
-  if (!o.ghost) addBox(x, z, w, d, h, ry, y); return { x, z, w, d, y, lp, P };
+  if (!o.ghost) { addBox(x, z, w, d, h, ry, y); walls.push({ x, z, w, d, h, y, ry, plain: !!o.plain, noWin: !!o.noWin }); } return { x, z, w, d, y, lp, P };
 }
 
 // ---------- Build everything ----------
@@ -314,6 +315,7 @@ function buildNature() {
     rock: geo(b => { b.add('rock', 0, .4, 0, 2.4, 1.7, 2, '#8c8a86', 0, 0, 0, undefined, 1); b.add('rock', 1.2, .2, .6, 1.2, 1, 1.1, '#9a9790', 1, 0, 0, undefined, 1); }),
     lamp: geo(b => { b.add('cyl', 0, 3.1, 0, .2, 6.2, .2, '#4a4e54'); b.add('cyl', 0, .35, 0, .42, .7, .42, '#3a3d43'); b.add('cyl', .85, 6.2, 0, .11, 1.9, .11, '#4a4e54', 0, 0, Math.PI / 2 - .12); b.add('box', 1.75, 6.05, 0, .95, .16, .42, '#3a3d43'); }), bulb: geo(b => b.add('box', 1.75, 5.95, 0, .8, .07, .34, '#fff')),
   };
+  W.geo = { palm: T.palm, tree: T.tree, banana: T.banana }; W.leafMat = M.foliage;
   const P = { palm: [], tree: [], banana: [], teab: [], dry: [], rock: [], lamp: [] }; const solid = (x, z, r) => addBox(x, z, r, r, 7);
   for (let i = 0; i < 2300; i++) { const x = srand(-660, 520), z = srand(-310, 400); if (!free(x, z, 1.5)) continue; const yala = hyp(x - 70, z - 345) < 105, hill = x > 180 && z > 60, coast = isleS(x, z) > .5 || x < -430, k = yala ? (srand() < .75 ? 'dry' : 'rock') : hill ? (srand() < .75 ? 'tree' : 'rock') : coast ? 'palm' : spick(['palm', 'tree', 'tree', 'banana', 'rock']); P[k].push([x, z, srand(.8, 1.25), srand(6.3)]); if (k !== 'banana') solid(x, z, k === 'rock' ? 2 : 1); }
   for (let i = 0; i < 46000; i++) { const x = srand(-660, 1880), z = srand(-1680, 1480); if (x < 540 && z > -320 && z < 420) continue; const jungle = hyp((x - 320) / 210, (z - 890) / 160) < 1; const pad = Math.sin(x * .011 + 2) * Math.sin(z * .013 + 1), wood = Math.sin(x * .019 - 1) + Math.sin(z * .023 + x * .007); if (!jungle && (pad > .42 && srand() < .92 || wood < .35 && srand() < .8)) continue; if (!free(x, z, 1.5) || hyp(x - 560, z + 930) < 66 || TOWNH.some(([a, b, r]) => hyp(a - x, b - z) < r - 8)) continue; const dry = z < -560 || x > 1050 && z > -500, high = terrainH(x, z) > 9, coast = isleS(x, z) > .55, k = coast ? srand() < .85 ? 'palm' : 'rock' : jungle ? spick(['tree', 'tree', 'tree', 'banana', 'palm']) : high ? srand() < .7 ? 'tree' : 'rock' : dry ? spick(['dry', 'dry', 'tree', 'palm', 'rock']) : spick(['palm', 'tree', 'tree', 'banana', 'dry']); P[k].push([x, z, srand(.8, 1.3), srand(6.3)]); if (k !== 'banana') solid(x, z, k === 'rock' ? 2 : 1); }

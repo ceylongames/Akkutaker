@@ -44,7 +44,7 @@ export class Skin {
     const { b, T, ch } = this, { dt = .016, sp = 0, act, talk, sit, t = 0, punch, ko, carry } = o, still = sp < .4, C = this.set;
     // --- which motion capture clip, and how much of it to use
     let clip = null, U = 0, D = 0; if (!rag && !ko) {
-      if (sit) { U = 0; D = 0; } else if (!act || MOCAP[act]) { if (still) { clip = act ? MOCAP[act] : talk ? 'talk' : this.seed % 3 < 1 ? 'idle_breathe' : this.seed % 3 < 2 ? 'idle' : 'listen'; U = D = 1; } else if (sp < 4.6) { clip = 'walk'; U = D = 1 - sm(clamp((sp - 3.4) / 1.2)); if (act) { U = 0; } } } else if (!/lotus|kneel|dance/.test(act)) { clip = still ? 'idle' : 'walk'; D = still ? 1 : 1 - sm(clamp((sp - 3.4) / 1.2)); }
+      if (sit) { U = 0; D = 0; } else if (!act || MOCAP[act]) { if (still) { clip = act ? MOCAP[act] : talk ? 'talk' : this.seed % 3 < 1 ? 'idle_breathe' : this.seed % 3 < 2 ? 'idle' : 'listen'; U = D = 1; } else if (sp < 4.6) { clip = 'walk'; U = D = 1 - sm(clamp((sp - 3.4) / 1.2)); if (act) { U = 0; } } } else if (!/lotus|kneel|dance|climb|rope|crouch|tug|push/.test(act)) { clip = still ? 'idle' : 'walk'; D = still ? 1 : 1 - sm(clamp((sp - 3.4) / 1.2)); }
       if (punch || carry) U = 0; if (punch) D = 0;
     } if (clip && !C[clip]) clip = null; if (clip) this.play(clip); else U = D = 0; if (this.cloth) D *= still ? .35 : .8; const kf = Math.min(1, dt * (punch ? 30 : 9)); this.wu += (U - this.wu) * kf; this.wl += (D - this.wl) * kf; if (rag) this.wu = this.wl = 0;
     const cl = C[this.cur], rate = this.cur === 'walk' ? clamp(sp / (this.spd.walk * this.s * .98), .5, 2.6) : 1; if (cl) { this.ct = (this.ct + dt * rate) % cl.d; if (this.prev) { this.fade = Math.min(1, this.fade + dt * 4); this.pt = (this.pt + dt) % C[this.prev].d; if (this.fade >= 1) this.prev = null; } }
@@ -61,7 +61,7 @@ export class Skin {
     // --- hips: puppet height, plus the bob and sway from the clip
     const pel = b[N('Pelvis')], bp = v1.copy(M.body.position).applyQuaternion(M.tilt.quaternion).add(M.tilt.position); let bx = 0, by = 0; if (cl?.p && this.wl > 0) { const r = cl.p.evaluate(this.ct); bx = (r[0] - cl.p0[0]) * this.wl; by = (r[1] - T.py * 1) * this.wl * .9; if (Math.abs(by) > .2) by = 0; }
     pel.position.set(bp.x / this.s + bx, bp.y / this.s * (1) + by, bp.z / this.s);
-    if (!rag && !sit && !/lotus|dance/.test(act || '')) { this.root.updateMatrixWorld(true); m1.copy(M.root.matrixWorld).invert(); let lo = 9; for (const s of ['L', 'R']) { const y = v2.setFromMatrixPosition(b[N(s + '_Foot')].matrixWorld).applyMatrix4(m1).y; lo = Math.min(lo, y); } if (act !== 'kneel') { const run = clamp((sp - 5) / 5), want = T.foot * this.s, d = want - lo; pel.position.y += clamp(d, -.35, .35) / this.s * (ko ? 0 : d > 0 ? 1 : 1 - run * .55); } }
+    if (!rag && !sit && !/lotus|dance|climb|rope/.test(act || '')) { this.root.updateMatrixWorld(true); m1.copy(M.root.matrixWorld).invert(); let lo = 9; for (const s of ['L', 'R']) { const y = v2.setFromMatrixPosition(b[N(s + '_Foot')].matrixWorld).applyMatrix4(m1).y; lo = Math.min(lo, y); } if (act !== 'kneel' && act !== 'crouch') { const run = clamp((sp - 5) / 5), want = T.foot * this.s, d = want - lo; pel.position.y += clamp(d, -.35, .35) / this.s * (ko ? 0 : d > 0 ? 1 : 1 - run * .55); } }
     this.attach(M); this.faceUp(o, t);
   }
   attach(M) {

@@ -13,7 +13,9 @@ import { initGfx, sizeGfx, renderFrame, updateEnvMap, makeSky, skyU, GU, POST } 
 import { stepProps } from './physics.js';
 import { updateAI, setHeat, addVehicle } from './ai.js';
 import { initEngine, updateEngine, startMission, interact, cleanup, freeSpot, teleport, nextMain, next, fail } from './engine.js';
-import { R, roam, rest, JOBS, RACES, FISHING, bus } from './roam.js';
+import { R, roam, rest, JOBS, RACES, FISHING, EVENTS, bus } from './roam.js';
+import { workKey, begin, ACTS } from './acts.js';
+import { fishStep } from './fishing.js';
 import { MIS, MAIN } from './missions.js';
 import './ui.js';
 
@@ -49,7 +51,7 @@ const smoothN = n => clamp((n - .1) * 1.4), c3 = new THREE.Vector3(); G.focus = 
 
 // ---------- Spring-damped 3/4 chase camera ----------
 function updateCamera(dt) {
-  const p = G.player; if (sceneCam(cam)) { G.shake = 0; cam.updateMatrixWorld(); U.uPV.value.set(0, 0, -.1); return; }
+  const p = G.player; if (G.view && G.mode === 'play' && !G.talking) { const V = G.view; cam.position.copy(V.pos); look.set(V.pos.x + Math.sin(V.yaw) * Math.cos(V.pitch), V.pos.y - Math.sin(V.pitch), V.pos.z + Math.cos(V.yaw) * Math.cos(V.pitch)); cam.lookAt(look); if (Math.abs(cam.fov - V.fov) > .1) { cam.fov = lerp(cam.fov, V.fov, Math.min(1, dt * 9)); cam.updateProjectionMatrix(); } G.focus.set(p.x, p.y + 2, p.z); G.camSnap = true; cam.updateMatrixWorld(); U.uPV.value.set(0, 0, -.1); return; } if (sceneCam(cam)) { G.shake = 0; cam.updateMatrixWorld(); U.uPV.value.set(0, 0, -.1); return; }
   if (G.mode !== 'play') { const b = L('bush'), t = G.t, pro = G.mode === 'prologue', y = terrainH(b.x, b.z), a = pro ? 2.5 + Math.sin(t * .1) * .15 : 2.55 + Math.sin(t * .13) * .22, r = pro ? 21 : 27; G.focus.set(b.x - 4, y, b.z); cam.position.set(b.x - 4 + Math.sin(a + Math.PI) * -r, y + (pro ? 7 : 8.5), b.z + Math.cos(a + Math.PI) * -r * -1); cam.position.set(b.x - 4 - Math.sin(a) * r, y + (pro ? 6.5 : 7.5), b.z - Math.cos(a) * r); look.set(b.x - 4 + (pro ? 0 : 5), y + (pro ? 4.4 : 6.5), b.z); cam.lookAt(look); U.uPV.value.set(0, 0, -.1); G.camYaw = a; return; }
   // Low third-person camera: sits behind the player or vehicle, mouse look overrides, then it drifts back.
   const v = p.veh, K = G.keys, sp = v ? Math.abs(v.vf) : 0, T = G.camLook, idle = G.t - (G.mouseT ?? -9);
@@ -71,6 +73,7 @@ function pickMusic() { if (G.mode === 'prologue' || G.creditsOn && !AU.track) re
 const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', KeyE: 'e', KeyZ: 'rl', KeyX: 'rr' }; let eT = 0, eUsed = true, slamD = false;
 export function press(c) {
   const p = G.player; if (G.mode === 'prologue') { if (c === 'Escape' || c === 'KeyX') UI.proSkip?.(); else if (c === 'KeyE' || c === 'Space' || c === 'Enter') UI.advance(); return; } if (G.mode !== 'play') { if (c === 'Escape') UI.hideModal(); return; } if (c === 'Escape') return UI.pause(); if (G.paused) return; if (UI.key(c)) return; if (c === 'KeyP') return UI.phone(!UI.phoneOpen); if (c === 'KeyM') { G.miniZoom = false; return UI.map(!UI.mapOpen); } if (UI.phoneOpen || p.hp <= 0) return;
+  if (G.work && workKey(c)) return;
   if (G.m?.key && MAP[c]) { G.m.key(MAP[c]); } if (c === 'KeyE') { eT = G.t; slamD = false; eUsed = p.locked ? true : interact(); } if (c === 'KeyQ' && !p.locked) toggleAura(); if (c === 'Space') { const s = G.m?.s; if (s?.space && s.space() !== false) return; if (!p.locked) p.attack(); }
 }
 function toggleAura() { const p = G.player; if (p.veh) return; if (!G.save.akuteka) { UI.toast('උඹේ ඕරා එක තාම "බත්" මට්ටමේ.'); return; } p.setAura(!p.aura); }
@@ -98,6 +101,6 @@ G.player = new Player(...Object.values(L('home'))); G.player.y = groundY(G.playe
 // Quality steps down on its own if the frame rate drops: resolution, then anti-aliasing and shadows, then grass
 let q = 0; function setQuality(n) { q = n; renderer.setPixelRatio(n ? 1 : Math.min(devicePixelRatio, 1.5)); POST.low = n > 1; const s = n > 1 ? 2048 : 4096; if (sun.shadow.mapSize.x !== s) { sun.shadow.mapSize.set(s, s); sun.shadow.map?.dispose(); sun.shadow.map = null; } W.grass.visible = n < 3; W.grass.geometry.instanceCount = n > 1 ? 8000 : 16000; resize(); }
 function stepDown() { slow = 0; if (q < 3) setQuality(q + 1); }
-const draw = () => { const v = G.player.veh; POST.speed = v ? clamp((Math.abs(v.vf) - 26) / 45) * (v.nitro ? 1.5 : .8) : 0; renderFrame(scene, cam); };
+const draw = () => { const v = G.player.veh; POST.speed = v ? clamp((Math.abs(v.vf) - 26) / 45) * (v.nitro ? 1.5 : .8) : 0; renderFrame(scene, cam); if (G.snap) { const f = G.snap; G.snap = null; f(canvas.toDataURL('image/jpeg', .7)); } };
 let lastT = performance.now(), slow = 0; function frame(t) { requestAnimationFrame(frame); const raw = (t - lastT) / 1000, dt = clamp(raw, 0, .05); lastT = t; if (G.manual) return; tick(dt); draw(); if (raw < .2) slow = lerp(slow, dt, .015); if (slow > .028 && G.t > 6 && !document.hidden) stepDown(); } requestAnimationFrame(frame);
-if (/[?&]debug/.test(location.search)) window.AK = { R, JOBS, RACES, FISHING, bus, headshot, addVehicle, G, UI, AU, tick, startMission, press, release, renderer, scene, cam, setHeat, render: draw, POST, W, setQuality, continueGame, newGame, L, teleport, next, fail, MIS, MAIN, route, LOC, collide, groundY, Model, iconProp, THREE };
+if (/[?&]debug/.test(location.search)) window.AK = { camTick: updateCamera, begin, EVENTS, ACTS, fishStep, workKey, R, JOBS, RACES, FISHING, bus, headshot, addVehicle, G, UI, AU, tick, startMission, press, release, renderer, scene, cam, setHeat, render: draw, POST, W, setQuality, continueGame, newGame, L, teleport, next, fail, MIS, MAIN, route, LOC, collide, groundY, Model, iconProp, THREE };
