@@ -29,7 +29,7 @@ export function workTick(dt) {
   const w = G.work; if (!w || G.talking) return; const p = G.player; w.t += dt; if (p.hp <= 0 || p.koT > 0 || p.veh) return stopWork(false); if (!w.A.free && !w.A.own && !w.A.photo && w.o.x !== undefined) { p.x = lerp(p.x, w.o.x, Math.min(1, dt * 9)); p.z = lerp(p.z, w.o.z, Math.min(1, dt * 9)); if (w.o.face !== undefined) p.dir = w.o.face; } if (w.A.anim !== undefined) p.act = w.A.anim;
   const r = w.A.update(dt); if (G.work !== w) return; const h = (w.A.hint || '') + (w.A.noQuit ? '' : '   ·   Q: අතාරින්න'); if (w.h !== h) el.children[2].textContent = w.h = h; if (w.A.draw) { clear(); w.A.draw(); } if (r) stopWork(true);
 }
-const spark = (o, c = ['#ffd23f', '#fff'], n = 7, y = 2) => burst(o.wx ?? o.x, (o.y || 0) + y, o.wz ?? o.z, { n, c, up: 5, v: 4, size: .35 });
+const spark = (o, c = ['#ffd23f', '#fff'], n = 7, y = 2) => burst(o.wx ?? o.x, (o.y || 0) + y, o.wz ?? o.z, { n, c, up: 5, v: 4, size: .35, ...([].concat(c).some(q => /^#(ffd23f|7cf5ff|fff|c9ced6)$/i.test(q)) ? { k: 'spark' } : { k: 'chip', size: .5 }) });
 const good = () => { AU.coin(); }, bad = (d = 0) => { AU.hurt(); shake(.25); if (d) { const p = G.player; p.hp = Math.max(5, p.hp - d); UI.hurt(); } };
 const K4 = ['left', 'up', 'right', 'down'], SYM = { left: '←', up: '↑', right: '→', down: '↓' };
 export const canvasPlane = (w, h, pw, ph, fn) => { const t = canvasTex(pw, ph, fn), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: .85, transparent: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; return m; };

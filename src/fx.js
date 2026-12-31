@@ -1,0 +1,79 @@
+// ============ EFFECTS: lit textured particles, solid debris, standing emitters ============
+import { THREE, G, clamp, rand, pick, hyp } from './config.js';
+import { groundY, roadLift, isWater } from './world.js';
+import { ripple } from './water.js';
+
+// ---------- Particle sprites, painted once into a 4x4 atlas: r = brightness, a = cover ----------
+// 0 glow · 1-4 smoke puffs · 5-7 flames · 8 leaf · 9 spark streak · 10 water splash · 11 chip · 12 ripple ring · 13 droplet
+const CS = 128, AT = CS * 4; function atlas() {
+  const d = new Uint8Array(AT * AT * 4), N = new Float32Array(65536).map(() => Math.random()), sm = t => t * t * (3 - 2 * t), vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = sm(x - i), v = sm(y - j), q = (a, b) => N[((b & 255) << 8) + (a & 255)]; return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v; }, fb = (x, y) => vn(x, y) * .5 + vn(x * 2.1, y * 2.1) * .27 + vn(x * 4.3, y * 4.3) * .15 + vn(x * 8.7, y * 8.7) * .08, st = (a, b, x) => sm(clamp((x - a) / (b - a)));
+  const dots = Array.from({ length: 26 }, () => { const a = rand(6.28), r = .12 + Math.random() * .3; return [.5 + Math.cos(a) * r, .5 + Math.sin(a) * r, rand(.012, .04)]; });
+  const F = (k, u, v) => { const x = u - .5, y = v - .5, r = Math.hypot(x, y) * 2; // v runs downwards
+    if (k === 0) return [1, Math.exp(-r * r * 5) * st(1, .7, r)];
+    if (k < 5) { const s = k * 37, n = fb(u * 5 + s, v * 5 + s), e = r + (fb(u * 4 + s + 9, v * 4 + s) - .5) * .85, a = st(.86, .2, e) * (.45 + n * .9), up = fb(u * 5 + s - .25, v * 5 + s - .5); return [clamp(.62 + (n - up) * 1.9 - y * .55), clamp(a) * st(1, .82, r)]; }
+    if (k < 8) { const s = k * 53, w = .16 + .3 * v, sway = (fb(v * 4 + s, s) - .5) * .5 * (1 - v), e = Math.abs(x + sway) / w, n = fb(u * 6 + s, v * 3.2 + s), a = st(1, .15, e) * st(.02, .4, v + (n - .5) * .7) * st(1, .8, v) * (.35 + n * 1.2); return [clamp(.3 + a * .9), clamp(a * 1.3) * st(1, .85, r)]; }
+    if (k === 8) { const w = .17 * Math.sin(clamp(v * 1.1 - .05) * Math.PI) ** .8, e = Math.abs(x) - w, vein = Math.abs(x) < .012 || Math.abs((v * 9 + Math.abs(x) * 9) % 1 - .5) < .07; return [vein ? .75 : 1, e < 0 ? 1 : 0]; }
+    if (k === 9) { const a = Math.exp(-y * y * 900) * st(.5, .1, Math.abs(x)), h = Math.exp(-(((x - .28) * 9) ** 2 + (y * 22) ** 2)); return [1, clamp(a * .8 + h)]; }
+    if (k === 10) { let a = 0; for (const [p, q, z] of dots) { const e = Math.hypot(u - p, v - q); a = Math.max(a, st(z, z * .4, e)); } const jet = st(.5, .1, r + fb(u * 9, v * 9) * .9) * .8; return [.85 + fb(u * 12, v * 12) * .3, clamp(Math.max(a, jet))]; }
+    if (k === 11) { const n = Math.abs(x * 1.2 + y * .5) + Math.abs(y * 1.1 - x * .4); return [x + y < 0 ? 1 : .66, n < .36 ? 1 : 0]; }
+    if (k === 12) return [1, Math.exp(-(((r - .8) * 13) ** 2)) + .4 * Math.exp(-(((r - .5) * 13) ** 2))];
+    if (k === 13) { const w = .11 * st(0, .75, v) * st(1, .85, v); return [Math.abs(x + .03) < .025 ? 1.2 : .8, Math.abs(x) < w ? .9 : 0]; } return [0, 0]; };
+  for (let k = 0; k < 16; k++) for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++) { const [l, a] = F(k, (i + .5) / CS, (j + .5) / CS), o = (((k >> 2) * CS + j) * AT + (k & 3) * CS + i) * 4; d[o] = clamp(l) * 255; d[o + 1] = d[o + 2] = d[o]; d[o + 3] = clamp(a) * 255; }
+  const t = new THREE.DataTexture(d, AT, AT); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
+const PN = 2600, pp = new Float32Array(PN * 3), pc = new Float32Array(PN * 4), pq = new Float32Array(PN * 4), pv = new Float32Array(PN * 4), pd = []; let pi = 0, geo, live = 0, scene;
+export const FU = { t: { value: null }, h: { value: 900 }, sun: { value: new THREE.Color(1, 1, 1) }, fc: { value: new THREE.Color() }, ff: { value: 400 } };
+export function initParticles(sc) {
+  scene = sc; FU.t.value = atlas(); geo = new THREE.BufferGeometry(); const at = (n, a, k) => geo.setAttribute(n, new THREE.BufferAttribute(a, k).setUsage(THREE.DynamicDrawUsage)); at('position', pp, 3); at('col', pc, 4); at('q', pq, 4); at('vel', pv, 4);
+  // q = size, sprite, rotation, glow (0 = lit cover, 1 = pure light) · vel.w = ground height, softens the cut where smoke meets the floor
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: FU, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: `attribute vec4 col,q,vel;varying vec4 c;varying vec4 k;varying vec2 g;varying float fo;uniform float h,ff;
+void main(){c=col;vec4 v=modelViewMatrix*vec4(position,1.);float z=-v.z;c.a*=smoothstep(.8,3.2,z);float s=q.x*projectionMatrix[1][1]*h*.5/max(z,.1);gl_PointSize=min(s,h*.55);float r=q.z;if(q.y>8.5&&q.y<9.5){vec4 a=projectionMatrix*v,b=projectionMatrix*(v+modelViewMatrix*vec4(vel.xyz*.03,0.));vec2 d=b.xy/b.w-a.xy/a.w;d.x*=projectionMatrix[1][1]/projectionMatrix[0][0];r=atan(-d.y,d.x);}
+k=vec4(cos(r),sin(r),q.y,q.w);g=vec2(position.y-vel.w,q.x);fo=1.-exp(-pow(z/ff*1.9,1.7));gl_Position=projectionMatrix*v;}`, fragmentShader: `varying vec4 c;varying vec4 k;varying vec2 g;varying float fo;uniform sampler2D t;uniform vec3 sun,fc;
+void main(){vec2 p=gl_PointCoord-.5;float lift=g.x-p.y*g.y;p=vec2(p.x*k.x+p.y*k.y,-p.x*k.y+p.y*k.x);if(abs(p.x)>.48||abs(p.y)>.48)discard;float n=floor(k.z+.5);vec4 s=texture2D(t,(vec2(mod(n,4.),floor(n/4.))+p+.5)/4.);float a=s.a*c.a*mix(smoothstep(-.02,.3*g.y,lift),1.,k.w);if(a<.004)discard;vec3 l=c.rgb*s.r*mix(sun,vec3(1.),k.w);l=mix(l,fc,fo*(1.-k.w));gl_FragColor=vec4(l*a*mix(1.,1.-fo,k.w),a*(1.-k.w));
+#include <colorspace_fragment>
+}` });
+  const p = new THREE.Points(geo, m); p.frustumCulled = false; p.renderOrder = 5; scene.add(p); for (let i = 0; i < PN; i++) pd.push({ l: 0 }); initChunks();
+}
+// What each kind looks and moves like. glow: light instead of cover · hdr: brightness for the bloom · drag · bounce
+const KIND = {
+  glow: { s: [0], glow: .8, hdr: 1.6 }, haze: { s: [0] }, smoke: { s: [1, 2, 3, 4], spin: .5, drag: 1.1, wind: 1 }, dust: { s: [1, 2, 3, 4], spin: .7, drag: 2.6 }, fire: { s: [5, 6, 7], glow: .85, hdr: 3.2, sway: .25, drag: .8 }, spark: { s: [9], glow: 1, hdr: 4, bounce: .45, drag: .5 },
+  leaf: { s: [8], spin: 3, drag: 2.2, flut: 1, land: 1 }, water: { s: [10, 10, 13], spin: 1, drag: .4, die: 1 }, mist: { s: [1, 2, 3, 4], spin: .3, drag: 1.4, wind: .6 }, chip: { s: [11], spin: 9, bounce: .35, land: 1 }, ripple: { s: [12] }, drop: { s: [13], die: 1 },
+};
+const pcol = new THREE.Color(), WET = /^#(9be7f5|5fb3d9)$/, HOT = /^#(ffd23f|ff8a2a|7cf5ff|7cf5c4|ff4fa3|c77dff)$/;
+const guess = (c, grow, g) => { const L = Array.isArray(c) ? c : [c]; return grow > 0 ? 'smoke' : L.some(x => WET.test(x)) ? 'water' : L.some(x => HOT.test(x)) ? g <= 0 ? 'glow' : 'spark' : g <= 0 ? 'haze' : 'chip'; };
+export function burst(x, y, z, { n = 8, c = '#fff', v = 6, up = 4, size = .6, life = .6, g = 14, grow = 0, a = 1, k, dx = 0, dz = 0, spread = 0 } = {}) {
+  k ||= guess(c, grow, g); const K = KIND[k], gy = groundY(x, z, y) + roadLift(x, z), h = K.hdr || 1; if (K.bounce || K.land) life *= 1.5;
+  for (let i = 0; i < n; i++) { const d = pd[pi], q = rand(6.283), s = rand(.3, 1) * v; Object.assign(d, { vx: Math.cos(q) * s + dx, vz: Math.sin(q) * s + dz, vy: rand(.3, 1) * up, g, l: 0, s: size * rand(.6, 1.25), grow, a, K, gy, r: K.sway ? rand(-K.sway, K.sway) : rand(6.28), sp: K.spin ? rand(-K.spin, K.spin) : 0, ph: rand(6) }); d.l = d.L = life * rand(.6, 1.25); if (k === 'spark') d.s *= 1.5; if (k === 'chip') d.s *= .5; pp[pi * 3] = x + rand(-spread, spread); pp[pi * 3 + 1] = y; pp[pi * 3 + 2] = z + rand(-spread, spread); pcol.set(Array.isArray(c) ? pick(c) : c); pc[pi * 4] = pcol.r * h; pc[pi * 4 + 1] = pcol.g * h; pc[pi * 4 + 2] = pcol.b * h; pc[pi * 4 + 3] = 0; pq[pi * 4 + 1] = pick(K.s); pq[pi * 4 + 3] = K.glow || 0; pv[pi * 4 + 3] = gy; pi = (pi + 1) % PN; }
+}
+export function updateParticles(dt) {
+  live = 0; const wx = Math.sin(G.t * .3) * 1.4 + 1, wz = Math.cos(G.t * .23) * 1.1; for (let i = 0; i < PN; i++) {
+    const d = pd[i], o = i * 4, p = i * 3; if (d.l <= 0) { if (pq[o]) { pq[o] = 0; pc[o + 3] = 0; } continue; } live++; d.l -= dt; const K = d.K, k = Math.max(0, d.l / d.L);
+    if (!d.rest) { d.vy -= d.g * dt; if (K.drag) { const e = Math.exp(-K.drag * dt); d.vx *= e; d.vz *= e; if (K.flut || d.g <= 0) d.vy *= e; } if (K.wind) { d.vx += wx * K.wind * dt; d.vz += wz * K.wind * dt; } if (K.flut) { d.vx += Math.sin(G.t * 3 + d.ph) * dt * 5; d.vz += Math.cos(G.t * 2.6 + d.ph) * dt * 5; } pp[p] += d.vx * dt; pp[p + 1] += d.vy * dt; pp[p + 2] += d.vz * dt; d.r += d.sp * dt;
+      if (pp[p + 1] < d.gy + .06 && d.vy < 0 && (K.bounce || K.land || K.die)) { pp[p + 1] = d.gy + .06; if (K.die) d.l = 0; else if (K.bounce && d.vy < -2) { d.vy *= -K.bounce; d.vx *= .6; d.vz *= .6; d.sp *= .5; } else { d.vx = d.vz = d.vy = 0; d.sp = 0; d.rest = true; } } }
+    pq[o] = d.s * (d.grow ? 1 + (1 - k) * d.grow : K.land || K.glow === 1 ? 1 : k * .6 + .4); pq[o + 2] = d.r; pc[o + 3] = d.a * Math.min(1, k * 2.2, (1 - k) * 12 + .25); pv[o] = d.vx; pv[o + 1] = d.vy; pv[o + 2] = d.vz; if (d.l <= 0) d.rest = false;
+  }
+  for (const a of ['position', 'col', 'q', 'vel']) geo.attributes[a].needsUpdate = true; stepChunks(dt); emitters(dt);
+}
+export const smokePuff = (x, y, z, n = 3, c = ['#666', '#888', '#aaa']) => burst(x, y, z, { n, c, k: 'smoke', v: 1.5, up: 3, g: -1.2, size: 1.7, grow: 1.8, life: 1.5, a: .5 });
+export const flame = (x, y, z, s = 1, n = 1) => { burst(x, y, z, { n, k: 'fire', c: ['#ff7a1a', '#ff9a2a', '#ffb84a'], v: .5 * s, up: 3.2 * s, g: -2, size: 1.5 * s, life: .55, spread: .35 * s }); if (Math.random() < .3) burst(x, y + s, z, { n: 1, k: 'smoke', c: ['#1c1a1a', '#2c2a2a'], v: .7, up: 3.4, g: -1.6, size: 1.5 * s, grow: 2.2, life: 2.2, a: .5 }); if (Math.random() < .12) burst(x, y + s, z, { n: 1, k: 'spark', c: '#ff9a2a', v: 2, up: 5, g: -1, size: .22, life: .9 }); };
+export const fireball = (x, y, z, r) => { const s = r / 6; burst(x, y, z, { n: 20, k: 'fire', c: ['#ff6a14', '#ff9a2a', '#ffd070'], v: 9 * s, up: 9 * s, g: -1, size: 3.6 * s, grow: .8, life: .6 }); burst(x, y, z, { n: 3, k: 'glow', c: '#ffcf8a', v: 1, up: 1, g: 0, size: 9 * s, life: .22 }); burst(x, y + 1, z, { n: 16, k: 'smoke', c: ['#1a1818', '#2b2826', '#47423e'], v: 5 * s, up: 7 * s, g: -1.4, size: 3.4 * s, grow: 1.7, life: 2.8, a: .75 }); burst(x, y, z, { n: 34, k: 'spark', c: ['#ffd23f', '#ff8a2a', '#fff0c0'], v: 17 * s, up: 15 * s, size: .5, life: 1.1 }); burst(x, y - .5, z, { n: 14, k: 'dust', c: ['#8c7a5c', '#a08f70'], v: 15 * s, up: 1.6, g: 0, size: 2.4 * s, grow: 1.4, life: 1.3, a: .5 }); };
+
+// ---------- Solid debris: planks, glass, metal, clay, coconuts. Tumbles, bounces and comes to rest ----------
+const CN = 260, MATS = {}, sets = {}; const cq = new THREE.Quaternion(), ca = new THREE.Vector3(), cm = new THREE.Matrix4(), cs = new THREE.Vector3(), cp = new THREE.Vector3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0), cc = new THREE.Color();
+const SH = { plank: { g: () => new THREE.BoxGeometry(1, 1, 1), r: .85 }, glass: { g: () => new THREE.TetrahedronGeometry(.6), r: .08, m: .2 }, metal: { g: () => { const g = new THREE.BoxGeometry(1, 1, 1, 2, 1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sin(p.getX(i) * 9 + p.getZ(i) * 5) * 1.1); g.computeVertexNormals(); return g; }, r: .4, m: .5 }, clay: { g: () => new THREE.DodecahedronGeometry(.55), r: .95 }, ball: { g: () => new THREE.SphereGeometry(.5, 14, 10), r: .6 }, wheel: { g: () => new THREE.CylinderGeometry(.5, .5, .4, 18).rotateZ(1.57), r: .9 } };
+function initChunks() { for (const k in SH) { const n = k === 'wheel' || k === 'ball' ? 28 : 90, m = new THREE.InstancedMesh(SH[k].g(), new THREE.MeshStandardMaterial({ roughness: SH[k].r, metalness: SH[k].m || 0 }), n); for (let i = 0; i < n; i++) { m.setMatrixAt(i, ZERO); m.setColorAt(i, cc.set('#fff')); } m.frustumCulled = false; m.castShadow = k !== 'glass'; m.receiveShadow = true; m.count = 0; scene.add(m); sets[k] = { m, i: 0, d: Array.from({ length: n }, () => ({ l: 0, q: new THREE.Quaternion() })) }; } }
+export function chunks(k, x, y, z, { n = 6, c = '#8a6a42', v = 6, up = 5, sx = .6, sy = .08, sz = .2, life = 7, dx = 0, dz = 0, spread = .3 } = {}) {
+  const S = sets[k]; if (!S) return; for (let i = 0; i < n; i++) { const d = S.d[S.i], a = rand(6.28), s = rand(.3, 1) * v, f = rand(.6, 1.25); d.x = x + rand(-spread, spread); d.y = y + rand(-spread, spread); d.z = z + rand(-spread, spread); d.vx = Math.cos(a) * s + dx; d.vz = Math.sin(a) * s + dz; d.vy = rand(.4, 1) * up; d.wx = rand(-9, 9); d.wy = rand(-9, 9); d.wz = rand(-9, 9); d.sx = sx * f; d.sy = sy * (k === 'glass' ? f : 1); d.sz = sz * rand(.8, 1.2); d.q.set(rand(-1, 1), rand(-1, 1), rand(-1, 1), 1).normalize(); d.l = life * rand(.8, 1.2); d.on = true; d.b = k === 'ball' || k === 'wheel' ? .5 : .32; d.flat = k !== 'ball'; S.m.setColorAt(S.i, cc.set(Array.isArray(c) ? pick(c) : c)); S.m.instanceColor.needsUpdate = true; S.i = (S.i + 1) % S.d.length; S.m.count = Math.max(S.m.count, S.i || S.d.length); }
+}
+function stepChunks(dt) {
+  for (const k in sets) { const S = sets[k]; let any = false; S.d.forEach((d, i) => { if (d.l <= 0) return; any = true; d.l -= dt; if (d.on) { d.vy -= 26 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; const w = Math.hypot(d.wx, d.wy, d.wz); if (w > .01) d.q.premultiply(cq.setFromAxisAngle(ca.set(d.wx / w, d.wy / w, d.wz / w), w * dt)); const h = Math.max(d.sy, k === 'wheel' ? d.sx : 0) * .5 + .02, g = groundY(d.x, d.z, d.y) + roadLift(d.x, d.z) + h; if (d.y < g) { if (isWater(d.x, d.z, 0)) { ripple(d.x, d.z, .5); burst(d.x, -1.1, d.z, { n: 4, k: 'water', c: '#cfeef5', v: 1.5, up: 4, size: .5 }); d.l = 0; } d.y = g; if (d.vy < -2.4) { d.vy *= -d.b; d.vx *= .66; d.vz *= .66; d.wx *= .6; d.wz *= .6; } else { d.vy = 0; const e = Math.exp((k === 'ball' || k === 'wheel' ? -1.1 : -6) * dt); d.vx *= e; d.vz *= e; d.wx = k === 'ball' ? d.vz / h : d.wx * e; d.wz = k === 'ball' ? -d.vx / h : d.wz * e; d.wy *= e; if (d.flat) { ca.set(k === 'wheel' ? 1 : 0, k === 'wheel' ? 0 : 1, 0).applyQuaternion(d.q); cp.set(0, ca.y < 0 ? -1 : 1, 0); d.q.premultiply(cq.setFromUnitVectors(ca, cp).slerp(IDQ, 1 - Math.min(1, dt * 10))); } if (hyp(d.vx, d.vz) < .15) d.on = false; } } } const s = Math.min(1, d.l * 2.5); cm.compose(cp.set(d.x, d.y, d.z), d.q, cs.set(d.sx * s, d.sy * s, d.sz * s)); S.m.setMatrixAt(i, d.l > 0 ? cm : ZERO); }); if (any) S.m.instanceMatrix.needsUpdate = true; }
+}
+const IDQ = new THREE.Quaternion();
+export const shatter = (x, y, z, n = 12, v = 6, dx = 0, dz = 0) => { chunks('glass', x, y, z, { n, c: ['#cfe6ea', '#e6f4f6', '#a9cfd6'], v, up: 5, sx: .16, sy: .1, sz: .13, life: 5, dx, dz }); burst(x, y, z, { n, k: 'spark', c: '#e8fbff', v: v * .8, up: 4, size: .16, life: .35 }); };
+
+// ---------- Standing emitters: only the ones near the player run ----------
+export const EMIT = []; // { x, y, z, k: 'steam' | 'smoke' | 'mist' | 'fire', s }
+let eT = 0; function emitters(dt) {
+  if ((eT -= dt) > 0 || !G.focus) return; eT = .08; for (const e of EMIT) { const d = hyp(e.x - G.focus.x, e.z - G.focus.z); if (d > (e.k === 'fire' ? 60 : 110)) continue; const s = e.s || 1; if (e.k === 'fire') flame(e.x, e.y, e.z, s); else if (Math.random() < (e.k === 'mist' ? .7 : .4)) burst(e.x, e.y, e.z, e.k === 'mist' ? { n: 1, k: 'mist', c: '#e6f1f2', v: 2.4 * s, up: 2.2, g: -.2, size: 3 * s, grow: 1.6, life: 2.2, a: .34, spread: 2.4 * s } : e.k === 'steam' ? { n: 1, k: 'mist', c: '#f4efe6', v: .5, up: 2.2, g: -.8, size: .8 * s, grow: 2.4, life: 1.6, a: .34, spread: .7 * s } : { n: 1, k: 'smoke', c: ['#8a8680', '#6f6a65'], v: .5, up: 3.4, g: -.9, size: 2 * s, grow: 2.6, life: 3.8, a: .42, spread: .3 * s }); }
+}
+export const liveCount = () => live;

@@ -81,7 +81,7 @@ export const UPGRADES = [
 
 // ---- Save system ----
 const KEY = 'akuteka_save_v1';
-export const freshSave = () => ({ v: 1, cash: 500, resp: 0, done: {}, akuteka: false, v2: false, upg: {}, flags: {}, unlockAll: false });
+export const freshSave = () => ({ v: 1, cash: 500, resp: 0, done: {}, akuteka: false, v2: false, upg: {}, guns: {}, ammo: {}, own: {}, flags: {}, unlockAll: false });
 export const loadSave = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? { ...freshSave(), ...s } : null; } catch { return null; } };
 export const writeSave = () => { try { localStorage.setItem(KEY, JSON.stringify(G.save)); } catch { /* private mode: play on without saving */ } };
 const OKEY = 'akuteka_opts';

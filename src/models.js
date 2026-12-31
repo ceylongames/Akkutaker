@@ -52,13 +52,14 @@ export class Model {
   rest() { this.tilt.traverse(o => { if (!o.isMesh) o.rotation.set(0, 0, 0); }); this.tilt.position.set(0, 0, 0); if (this.d.kind === 'human') { this.body.position.set(0, PEL, 0); [-1, 1].forEach((s, i) => this.th[i].position.set(s * .19, PEL, 0)); } }
   // sp speed · ph walk phase · punch 0..1 · ko · sit · t time
   pose(o) { this.base(o); if (this.d.kind === 'human' && !o.ko) this.acting(o); if (this.skin) { if (o.far && (this.sk = (this.sk || 0) + 1) % o.far) return; this.skin.update(this, o.far ? { ...o, dt: o.dt * o.far } : o); } }
-  base({ dt, sp, ph, punch = 0, arm = 1, ko, sit, t, carry }) {
+  base({ dt, sp, ph, punch = 0, arm = 1, ko, sit, t, carry, dip = 0 }) {
     if (this.skirt) { const q = clamp(sp / 9), z = Math.abs(Math.sin(ph)); this.skirt.rotation.set(sit ? -1.15 : .1 * q, 0, 0); this.skirt.scale.set(1, sit ? .78 : 1, sit ? .8 : 1 + .42 * q * z); this.skirt.position.y = (this.skin ? 0 : PEL) + (sit ? -.02 : 0); }
     const k = clamp(sp / 9), S = Math.sin(ph), run = clamp((sp - 7) / 6); this.fall += ((ko ? 1 : 0) - this.fall) * Math.min(1, dt * 9); const F = this.fall; this.tilt.rotation.x = -1.5 * F; this.tilt.position.y = .3 * F;
     if (this.d.kind === 'beast') { this.th.forEach((l, i) => { l.rotation.x = Math.sin(ph * 1.2 + (i % 3 ? Math.PI : 0)) * .85 * k; this.sh[i].rotation.x = Math.max(0, Math.cos(ph * 1.2 + (i % 3 ? Math.PI : 0))) * .8 * k; }); this.body.position.y = 1 + Math.abs(S) * .12 * k; this.head.rotation.x = punch ? -.5 : Math.sin(t * 2) * .05; return; }
     const A = lerp(.5, .95, run) * k; if (sit) { this.body.rotation.set(sit === 'bike' ? .34 : .05, 0, 0); this.body.position.y = PEL; for (const i of [0, 1]) { const s = i ? 1 : -1; this.th[i].rotation.set(-1.35, 0, s * .22); this.sh[i].rotation.x = 1.4; this.ua[i].rotation.set(sit === 'pax' ? -.45 : -1.05, 0, s * .12); this.fa[i].rotation.x = -.42; } this.head.rotation.set(sit === 'bike' ? -.28 : 0, 0, 0); return; }
     this.body.position.y = PEL + Math.abs(Math.cos(ph)) * .09 * k + Math.sin(t * 2) * .012; this.body.rotation.set(.06 * k + .22 * run + (punch ? .12 : 0), -S * .16 * k + (punch ? (arm ? 1 : -1) * .5 * punch : 0), 0); this.head.rotation.set(-.05 * k - .16 * run, Math.sin(t * .7) * .16 * (1 - k), 0);
     for (const i of [0, 1]) { const s = i ? 1 : -1, w = S * s; this.th[i].rotation.set(-w * A - (F ? F * .3 * s : 0), 0, s * .03); this.sh[i].rotation.x = Math.max(0, Math.sin(ph * 1 + (i ? 0 : Math.PI) - 1.9)) * lerp(.7, 1.5, run) * k + .04; this.ua[i].rotation.set(w * A * .95 - (F ? 1.6 * F : 0), 0, s * (.12 + F * .7)); this.fa[i].rotation.set(-lerp(.16, 1.35, run * k) - .18 * k, 0, 0); }
+    if (dip > .01) { for (const i of [0, 1]) { this.th[i].rotation.x -= dip * .95; this.sh[i].rotation.x += dip * 1.8; this.ua[i].rotation.z += (i ? 1 : -1) * dip * .5; } this.body.rotation.x += dip * .5; this.tilt.position.y -= dip * .3; }
     if (punch) { const i = arm ? 1 : 0; this.ua[i].rotation.set(-1.52 * punch, 0, 0); this.fa[i].rotation.x = -.1; this.ua[1 - i].rotation.x = -.7; this.fa[1 - i].rotation.x = -1.7; } if (carry) for (const i of [0, 1]) { this.ua[i].rotation.set(0, 0, (i ? 1 : -1) * .3); this.fa[i].rotation.x = -.1; }
   }
   // Gestures for story scenes, blended over the walk / idle pose
@@ -70,7 +71,7 @@ export class Model {
       case 'talk': R(ur, -.55 + S(a * 3.1) * .22, 0, .16 + S(a * 2.3) * .1); R(fr, -1.15 + S(a * 4.7) * .3); R(ul, -.25 + S(a * 2.2 + 1) * .15, 0, -.14); R(fl, -.75 + S(a * 3.3 + 2) * .25); R(H, S(a * 6) * .06, S(a * 1.3) * .1); break;
       case 'wave': R(ur, -.25, 0, 2.5 + S(a * 10) * .28); R(fr, -.25); R(H, -.08, 0, .1); break;
       case 'point': R(ur, -1.45 + S(a * 9) * .06 * (a < 1 ? 1 : 0), 0, .05); R(fr, -.05); R(B, .1); break;
-      case 'laugh': both(-.5, .1, -1.55); R(B, -.16 + S(a * 15) * .07); R(H, -.3 + S(a * 15) * .05); break;
+      case 'laugh': { const b = S(a * 1.7) > .2, j = Math.abs(S(a * 13)); if (b) { both(-.75, .02, -1.5); R(B, .34 + j * .1); R(H, .1 + j * .08); } else { R(ur, -.95, 0, .25); R(fr, -1.7); R(ul, -.45, .1, 0); R(fl, -1.55); R(B, -.2 + j * .08); R(H, -.34 + j * .06); } legs(-.12, .22, .08); break; }
       case 'cry': both(-1.25, -.28, -2.05); R(H, .5); R(B, .26 + S(a * 11) * .03); break;
       case 'shrug': both(-.35, .5 + S(Math.min(a * 4, 1.57)) * .15, -1.35); R(H, 0, 0, .14); break;
       case 'angry': R(ur, -2 + S(a * 13) * .3, 0, .2); R(fr, -1.1); R(ul, -.1, 0, -.6); R(fl, -1.4); R(B, .14); R(H, .08, S(a * 13) * .08); break;
@@ -82,6 +83,12 @@ export class Model {
       case 'cross': R(ul, -.42, 1.15, -.1); R(ur, -.36, -1.15, .1); R(fl, -1.5); R(fr, -1.62); R(H, -.06); break;
       case 'still': both(0, .1, -.12); R(H, .1); break;
       case 'dance': R(ul, -2.6 + S(a * 7) * .4, 0, -.4); R(ur, -2.6 - S(a * 7) * .4, 0, .4); R(B, 0, S(a * 3.5) * .4, S(a * 7) * .16); down(Math.abs(S(a * 7)) * .12 - .05); R(this.th[0], -.25 - S(a * 7) * .2); R(this.th[1], -.25 + S(a * 7) * .2); R(this.sh[0], .4); R(this.sh[1], .4); break;
+      case 'dance2': { const q = a * 5.3, k = S(q), l = S(q * .5); R(ul, -1.15 + k * .35, 0, -.35 - l * .2); R(ur, -1.15 - k * .35, 0, .35 - l * .2); R(fl, -1.2 + S(q * 2) * .3); R(fr, -1.2 - S(q * 2) * .3); R(B, .06, l * .45, k * .2); R(H, S(q * 2) * .1, -l * .3, -k * .12); down(-.12 + Math.abs(k) * .12); R(this.th[0], -.3 - k * .28, 0, -.16 - k * .1); R(this.th[1], -.3 + k * .28, 0, .16 - k * .1); R(this.sh[0], .55 + k * .3); R(this.sh[1], .55 - k * .3); break; }
+      case 'dance3': { const q = a * 6.2, k = S(q), up = (a % 5) > 3.4; if (up) both(-2.75 + k * .2, .35 + k * .2, -.4); else { R(ur, -1.5 + S(q * 2) * .5, 0, .5); R(fr, -1.6 - S(q * 2) * .5); R(ul, -1.5 - S(q * 2) * .5, 0, -.5); R(fl, -1.6 + S(q * 2) * .5); } R(B, .16, k * .25, 0); R(H, Math.abs(k) * .18, 0, k * .1); down(Math.max(0, S(q * 2)) * .16 - .08); for (const i of [0, 1]) { const u = Math.max(0, S(q + i * Math.PI)); R(this.th[i], -.2 - u * .95, 0, (i ? 1 : -1) * .14); R(this.sh[i], .35 + u * 1.15); } break; }
+      case 'cheer': { const q = a * 8.5, h = Math.max(0, S(q)); both(-2.75 + h * .25, .42 + S(q * .5) * .16, -.45 + h * .35); down(h * .55 - .1); legs(-.15 - (1 - h) * .5, .3 + (1 - h) * .85, .14); R(B, -.06 + (1 - h) * .16); R(H, -.24); break; }
+      case 'aim': R(ur, -1.52 + (this.kick || 0) * -.35, -.06, .04); R(fr, -.06); R(ul, -1.42, .62, .1); R(fl, -.42); R(H, .02, .05, .04); R(B, .04, -.12, 0); break;
+      case 'aim2': R(ur, -1.05, -.12, .1); R(fr, -1.05 - (this.kick || 0) * .2); R(ul, -1.4, .55, .1); R(fl, -.3); R(H, .08, .1, .12); R(B, .1 - (this.kick || 0) * .1, -.3, 0); break;
+      case 'block': both(-1.45, .32, -1.75); R(B, .16); R(H, .2); legs(-.3, .55, .1); break;
       case 'eat': { const b = Math.max(0, S(a * 2.4)); R(ur, -.85 - b * .25, 0, .05 - b * .2); R(fr, -.5 - b * 1.65); R(ul, -.6, 0, -.1); R(fl, -.8); R(H, .2 - b * .14); R(B, .16); if (this.mouth && !talk) this.mouth.scale.y = b > .8 ? .07 : .012 + Math.abs(S(a * 9)) * .025; break; }
       case 'kneel': down(-.68); legs(-.12, 1.62, .06); both(-.35, -.1, -1.3); R(B, .34 + S(a * 5) * .03); R(H, .3); break;
       case 'lotus': down(-1.2); legs(-1.45, 2.15, .75); both(-.55, .35, -.55); R(H, .06); B.position.y += S(a * 1.6) * .012; break;
@@ -89,6 +96,9 @@ export class Model {
       case 'carry': both(-.95, .02, -.75); break;
       case 'koka': R(ur, -1.5, 0, .05); R(fr, -.15); R(ul, .1, 0, -.7); R(fl, -1.5); R(H, .05, 0, .16); break;
       case 'type': both(-.8, -.12, -1.0); fr.rotation.x += S(a * 22) * .1; fl.rotation.x += S(a * 19) * .1; R(H, .25); break;
+      case 'jump': legs(-.75, 1.15, .12); this.th[0].rotation.x = -.25; both(-.5, .55, -.8); R(B, .14); break;
+      case 'swim': { const q = a * 4.2; R(ul, -1.6 - S(q) * 1.5, 0, -.12); R(ur, -1.6 + S(q) * 1.5, 0, .12); R(fl, -.35 - Math.max(0, S(q + 1.2)) * .7); R(fr, -.35 - Math.max(0, -S(q + 1.2)) * .7); for (const i of [0, 1]) { const k = S(a * 11 + i * Math.PI); R(this.th[i], k * .3, 0, 0); R(this.sh[i], .22 + k * .16); } R(B, -.05, S(q) * .16); R(H, -.62); break; }
+      case 'tread': { const q = a * 3; both(-1.05, .75 + S(q) * .3, -.45); for (const i of [0, 1]) { R(this.th[i], -.55 + S(q + i * Math.PI) * .4, 0, (i ? 1 : -1) * .16); R(this.sh[i], .85 + S(q + i * Math.PI + 1) * .4); } R(H, -.12); break; }
       case 'reach': { const c = this.cp || 0; R(ur, -2.1 + S(c) * .35, 0, .1); R(fr, -.5); R(ul, -1.9 - S(c) * .35, 0, -.15); R(fl, -.55); R(H, -.18); break; }
       case 'press': both(-1.75, .12, -.3); R(H, -.1); R(B, .08); break;
       case 'spray': R(ur, -1.45, -(this.cp || 0) * .9, .05); R(fr, -.12); R(ul, .1, 0, -.35); R(fl, -1.2); break;

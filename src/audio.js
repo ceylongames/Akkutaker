@@ -1,4 +1,5 @@
 // ============ AUDIO ENGINE (100% synthesised) ============
+import { isMoto } from './garage.js';
 import { G, OPT, writeOpt, clamp, rand } from './config.js';
 import { spoken, vkey } from './spoken.js';
 let ctx, master, fx, mus, noiseBuf, eng, sir, rainN, lastStep = 0;
@@ -65,7 +66,7 @@ export const AU = {
     if (!ctx) return; const n = ctx.currentTime, v = G.player?.veh, live = G.mode === 'play' && !G.paused;
     sequence();
     if (live && v) { // pitch scales with speed, with fake gear steps
-      const sp = Math.abs(v.vf) / v.spec.max, gear = (sp * 4) % 1, big = v.spec.mass > 2 ? .55 : v.type === 'bike' || v.type === 'tuk' || v.type === 'wtuk' ? 1.5 : 1;
+      const sp = Math.abs(v.vf) / v.spec.max, gear = (sp * 4) % 1, big = v.spec.mass > 2 ? .55 : isMoto(v.type) || v.type === 'tuk' || v.type === 'wtuk' ? 1.5 : 1;
       const f = (42 + sp * 70 + gear * 34 + (v.throttle ? 8 : 0)) * big;
       eng.o1.frequency.setTargetAtTime(f, n, .05); eng.o2.frequency.setTargetAtTime(f * .503, n, .05); eng.f.frequency.setTargetAtTime(300 + sp * 1500, n, .08); eng.g.gain.setTargetAtTime(.075 + sp * .05, n, .08);
     } else eng.g.gain.setTargetAtTime(0, n, .1);
@@ -79,6 +80,8 @@ export const AU = {
   punch(big) { noise(.12, { vol: big ? .5 : .32, f: 900, to: 200 }); tone(big ? 150 : 210, .14, { vol: .4, to: 50 }); },
   hurt() { tone(300, .18, { type: 'square', vol: .1, to: 120 }); },
   crash(p = 1) { if (throttle('cr', 110)) return; noise(.4, { vol: clamp(.2 + p * .4, 0, .6), f: 3200, to: 200 }); tone(90, .25, { vol: .5 * p, to: 35 }); for (const f of [523, 811, 1190]) tone(f * rand(.9, 1.1), .3, { type: 'square', vol: .03 * p }); },
+  gun(k = 'pistol', v = 1) { const q = { pistol: [.14, 3200, 190], smg: [.09, 3800, 230], shotgun: [.34, 2200, 95], rifle: [.17, 3000, 150], sniper: [.5, 2600, 80], rocket: [.6, 1400, 70] }[k] || [.14, 3200, 190]; noise(q[0], { vol: .55 * v, f: q[1], to: 180 }); tone(q[2], q[0] * .8, { type: 'square', vol: .22 * v, to: 38 }); if (q[0] > .15) noise(q[0] * 2.6, { vol: .13 * v, f: 900, to: 90, at: .05 }); },
+  reload(end) { noise(.05, { vol: .22, type: 'highpass', f: 2200 }); tone(end ? 420 : 260, .05, { type: 'square', vol: .06, to: end ? 700 : 180 }); }, dry() { tone(900, .03, { type: 'square', vol: .06, to: 500 }); }, block() { noise(.08, { vol: .3, f: 700, to: 200 }); tone(120, .08, { vol: .3, to: 70 }); },
   boom() { noise(1.2, { vol: .8, f: 1500, to: 60 }); tone(80, .9, { vol: .7, to: 24 }); },
   screech() { if (throttle('sc', 140)) return; noise(.2, { vol: .09, type: 'bandpass', f: 2300 + rand(300), q: 9 }); tone(1150 + rand(200), .18, { type: 'sawtooth', vol: .012 }); },
   horn(tuk) { if (throttle('hn', 700)) return; const f = tuk ? 640 : 390; tone(f, .22, { type: 'square', vol: .035 }); tone(f * 1.25, .22, { type: 'square', vol: .03 }); },
