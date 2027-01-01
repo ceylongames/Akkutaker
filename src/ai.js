@@ -2,7 +2,7 @@
 import { coast } from './lanka.js';
 import { URBAN, UI, G, clamp, rand, pick, hyp, dist, angDiff, stars, OPT } from './config.js';
 import { edgesNear, nodes, edges, nearestEdge, route, losClear, terrainH, isWater, collide, groundY } from './world.js';
-import { Vehicle, Ped, Foe, inHide, SPEC } from './entities.js';
+import { Vehicle, Ped, Foe, inHide, SPEC, someone } from './entities.js';
 import { AU } from './audio.js';
 import { policeTactics, heliSees } from './guns.js';
 
@@ -39,7 +39,7 @@ export function updateAI(dt) {
   // traffic population
   if ((sT -= dt) < 0) { sT = .35; const n = G.vehicles.filter(v => v.npc).length; if (!set && !G.muteTraffic && n < 15) { const r = roadPoint(78, 165); if (r) { const t = Math.random() < .35 && !URBAN.has(nodes[r.a].k + '-' + nodes[r.b].k) && !URBAN.has(nodes[r.b].k + '-' + nodes[r.a].k) ? pick(TR) : pick(TT); addVehicle(t, r.x, r.z, r.h, { npc: true, ai: { k: 'traffic', a: r.a, b: r.b, sp: rand(12, 18) + (FAST[t] || 0), wild: (t === 'bus' || t === 'racebike') && Math.random() < .3 } }); } }
     for (const v of G.vehicles) if (!v.keep && v !== p.veh && dist(v, p) > (v.npc || v.cop ? 190 : 260)) v.remove();
-    const m = G.peds.length; if (!set && m < 20) { const r = roadPoint(m < 8 ? 22 : 42, 110); if (r) { const e = nodes[r.a], f = nodes[r.b], E = nodes[r.a].k + '-' + nodes[r.b].k, E2 = nodes[r.b].k + '-' + nodes[r.a].k, ok = URBAN.has(E) || URBAN.has(E2) || e.k[0] === 'L' && f.k[0] === 'L' || Math.random() < .25; if (ok) { const s = Math.random() < .5 ? 1 : -1, x = r.x + Math.cos(r.h) * (s * 7.6 - 3), z = r.z - Math.sin(r.h) * (s * 7.6 - 3); if (!collide(x, z, 1, terrainH(x, z)) && !isWater(x, z, 0)) { const q = new Ped(crowd(x, z), x, z); G.peds.push(q); if (Math.random() < .32) { const f = new Ped(crowd(x, z), x + rand(-1, 1), z + rand(-1, 1)); f.bud = q; f.bs = pick([1, -1]); f.sp = q.sp; if (Math.random() < .5) f.hab = 'talk'; G.peds.push(f); } } } } } for (const q of G.peds) if (!q.keep && dist(q, p) > 125) q.remove(); }
+    const m = G.peds.length; if (!set && m < 20) { const r = roadPoint(m < 8 ? 22 : 42, 110); if (r) { const e = nodes[r.a], f = nodes[r.b], E = nodes[r.a].k + '-' + nodes[r.b].k, E2 = nodes[r.b].k + '-' + nodes[r.a].k, ok = URBAN.has(E) || URBAN.has(E2) || e.k[0] === 'L' && f.k[0] === 'L' || Math.random() < .25; if (ok) { const s = Math.random() < .5 ? 1 : -1, x = r.x + Math.cos(r.h) * (s * 7.6 - 3), z = r.z - Math.sin(r.h) * (s * 7.6 - 3); if (!collide(x, z, 1, terrainH(x, z)) && !isWater(x, z, 0)) { const q = new Ped(crowd(x, z), x, z, someone()); G.peds.push(q); if (Math.random() < .32) { const f = new Ped(crowd(x, z), x + rand(-1, 1), z + rand(-1, 1), someone()); f.bud = q; f.bs = pick([1, -1]); f.sp = q.sp; if (Math.random() < .5) f.hab = 'talk'; G.peds.push(f); } } } } } for (const q of G.peds) if (!q.keep && dist(q, p) > 125) q.remove(); }
   for (const v of G.vehicles) { if (v === p.veh || v.gone) continue; const q = v.ai; if (!q) { v.throttle = v.steer = 0; v.hand = true; continue; } if ((G.talking || p.locked) && q.k !== 'traffic') { v.throttle = 0; v.hand = true; continue; } q.k === 'traffic' ? traffic(v, dt) : 0; if (q.kind === 'chase') chase(v, dt); else if (q.kind === 'race') racer(v, dt); }
   police(dt, set);
   G.vehicles = G.vehicles.filter(v => !v.gone); G.peds = G.peds.filter(q => !q.gone); G.foes = G.foes.filter(f => !f.gone);

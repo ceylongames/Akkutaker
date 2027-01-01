@@ -22,14 +22,60 @@ function template(scene) {
   T.sex = T.P[N('Head')].y && scene.getObjectByName('Mesh') ? null : null; T.py = T.P[N('Pelvis')].y; T.s = PEL / Math.max(T.py, .8); T.side = T.P[N('L_UpperArm')].x > 0 ? ['R', 'L'] : ['L', 'R']; T.foot = T.P[N('L_Foot')].y; T.eye = T.P[N('LEye')].clone().add(T.P[N('REye')]).multiplyScalar(.5); return T;
 }
 const t1 = new Q(), t2 = new Q(), t3 = new Q(), v1 = new V(), v2 = new V(), m1 = new THREE.Matrix4(), sm = x => x * x * (3 - 2 * x);
-const MOCAP = { talk: 'talk', wave: 'wave', phone: 'phone_talk', listen: 'listen', text: 'phone_text', drink: 'drink', yawn: 'yawn', look: 'idle_look_around' }, UPPER = /Clavicle|Arm|Hand|Neck|Head|Spine1|Spine2|Finger/;
+const MOCAP = { talk: 'talk', wave: 'wave', phone: 'phone_talk', listen: 'listen', text: 'phone_text', drink: 'drink', yawn: 'yawn', look: 'idle_look_around' }, HOLD = /UpperArm|Forearm|Hand/, UPPER = /Clavicle|Arm|Hand|Neck|Head|Spine1|Spine2|Finger/;
+// Skin that lets a little light through, moist eyes, soft cloth edges, and each passer-by's own dye and complexion
+const PATCH = s => {
+  s.vertexShader = 'uniform mat4 uK;varying vec3 vB;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvB=(uK*vec4(position,1.)).xyz;');
+  s.fragmentShader = 'uniform vec4 uD;uniform vec3 uT,uW,uE1,uE2,uA,uH[2],uF[2];uniform float uK2;varying vec3 vB;float skM,eyM;\n' + s.fragmentShader
+    .replace('#include <map_fragment>', `#include <map_fragment>
+    {vec3 c=sqrt(max(diffuseColor.rgb,0.));float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),st=(mx-mn)/(mx+.001),gr=(c.g-c.b)/(c.r-c.b+.001);
+    skM=step(c.b,c.g)*step(c.g,c.r)*smoothstep(.17,.27,st)*(1.-smoothstep(.6,.72,st))*(1.-smoothstep(.6,.7,gr))*smoothstep(.16,.28,c.r);
+    #ifdef HEAD
+    skM=max(skM,smoothstep(.2,.32,c.r)*.75);eyM=1.-smoothstep(.0125,.0135,min(distance(vB,uE1),distance(vB,uE2)));skM*=1.-eyM;
+    #ifdef ABAYA
+    diffuseColor.rgb=mix(diffuseColor.rgb,uA*clamp(dot(diffuseColor.rgb,vec3(.3,.59,.11))/.62,.55,1.25),1.-smoothstep(uK2-.005,uK2+.005,vB.y));
+    #endif
+    #else
+    eyM=0.;float hd=0.;for(int i=0;i<2;i++){vec3 d=vB-uH[i];hd=max(hd,smoothstep(-.012,.004,dot(d,uF[i]))*(1.-smoothstep(.22,.24,length(d))));}
+    #ifdef ABAYA
+    hd*=step(c.b,c.r);
+    #endif
+    skM=max(skM,hd);
+    #ifdef ABAYA
+    {float wh=1.-smoothstep(.16,.3,st),l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(uA*clamp(l/mix(.2,.62,wh),.55,1.25),diffuseColor.rgb,skM);}
+    #endif
+    #endif
+    #ifdef HAIR
+    skM=0.;
+    #ifdef ABAYA
+    if(vB.y<uK2)discard;
+    #endif
+    #endif
+    diffuseColor.rgb*=mix(vec3(1.),uT,skM);
+    if(uD.w>0.){float q=1.-skM,co=cos(uD.x),si=sin(uD.x);vec3 k=vec3(.57735),v=diffuseColor.rgb,h=v*co+cross(k,v)*si+k*dot(k,v)*(1.-co);h=max(h,0.);float l=dot(h,vec3(.3,.59,.11));h=mix(vec3(l),h,uD.y)*uD.z;h*=mix(vec3(1.),uW,(1.-smoothstep(.12,.3,st))*smoothstep(.45,.7,mx));diffuseColor.rgb=mix(v,h,q*uD.w);}}`)
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(mix(.86,.47,skM),.06,eyM);')
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    {float nv=saturate(dot(geometryNormal,geometryViewDir)),f=pow(1.-nv,3.);
+    #if NUM_DIR_LIGHTS>0
+    float nl=dot(geometryNormal,directionalLights[0].direction),w=max(0.,(nl+.42)/1.42);w=w*w-max(nl,0.)*.5;reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*RECIPROCAL_PI*max(w,0.)*mix(vec3(.05),vec3(.34,.12,.07),skM);
+    #endif
+    reflectedLight.indirectDiffuse*=1.+f*mix(1.1,.5,skM);reflectedLight.indirectDiffuse+=diffuseColor.rgb*irradiance*RECIPROCAL_PI*mix(.12,.22,skM);}`);
+};
+const hsh = (v, n) => { const x = Math.sin(v * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+// How freely each passer-by's clothes may be dyed: 1 any colour, a fraction only a shade of the same
+const DYE = { civ0: 1, civ1: 1, civ3: 1, civ4: .5, civ5: 1, civ6: 1, civ8: .25, civ10: .35, civ11: .8, civ12: 1, civ13: .7, civ14: 1, civ2: .12, civ7: .1 }, WHITES = ['#ffffff', '#bcd6f2', '#f6d9b8', '#cfe6c6', '#f2c4cf', '#e9e3a8', '#c9c4ea', '#ffffff'];
 export class Skin {
-  constructor(look, { fat = 1, fem = false }) {
+  constructor(look, { fat = 1, fem = false, v = 0 }) {
     const T = this.T = PPL[look]; this.fem = fem; this.set = CLIP[fem ? 'female' : 'male']; this.spd = SPD[fem ? 'female' : 'male']; this.root = clone(T.scene); this.s = T.s; this.root.scale.set(T.s * (1 + (fat - 1) * .6), T.s, T.s * (1 + (fat - 1) * .7)); this.b = {}; this.mats = []; this.em = new THREE.Color(0, 0, 0);
-    this.root.traverse(o => { if (/^Bip01/.test(o.name)) this.b[o.name] = o; if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = this.em; o.material.emissiveMap = null; this.mats.push(o.material); if (o.morphTargetDictionary && Object.keys(o.morphTargetDictionary).length > 5) this.face = o; if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.boundingSphere.radius *= 1.7; } } });
+    this.root.traverse(o => { if (/^Bip01/.test(o.name)) this.b[o.name] = o; if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = this.em; o.material.emissiveMap = null; this.coat(o, look, v); this.mats.push(o.material); if (o.morphTargetDictionary && Object.keys(o.morphTargetDictionary).length > 5) this.face = o; if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.boundingSphere.radius *= 1.7; } } });
     this.ch = {}; for (const k of CORE) this.ch[k] = new Q(); this.root0 = T.B.Bip01 || ID; this.loc = {}; this.seed = Math.random() * 50; this.bl = 0; this.cur = null; this.ct = 0; this.fade = 1; this.wu = this.wl = 1; this.mo = {}; this.lift = 0;
     this.grip = [0, 1].map(() => new THREE.Group()); this.crown = new THREE.Group(); this.chest = new THREE.Group(); this.hips = new THREE.Group();
     this.fing = Object.keys(this.b).filter(k => /Finger/.test(k)); const id = this.set.idle; if (id) for (const k of this.fing) { const r = id.q[k]?.evaluate(0); if (r) this.b[k].quaternion.fromArray(r); }
+  }
+  coat(o, look, v) {
+    const m = o.material, T = this.T, head = /head/.test(m.name), hair = /opacity/.test(m.name), d = v && DYE[look] || 0, K = new THREE.Matrix4(), hb = N('Head'), sk = o.skeleton, i = sk ? sk.bones.findIndex(b => b.name === hb) : -1; if (i >= 0) K.copy(T.M[hb]).multiply(sk.boneInverses[i]).multiply(o.bindMatrix);
+    const tone = v ? lerp(.72, 1.12, hsh(v, 1)) : 1, hue = d >= .8 ? hsh(v, 2) * 6.283 : (hsh(v, 2) - .5) * 2.4 * d, D = head || hair || !d ? new THREE.Vector4(0, 0, 0, 0) : new THREE.Vector4(hue, lerp(.45, .85, hsh(v, 3)), lerp(.72, 1.12, hsh(v, 4)), 1), U = { uK: { value: K }, uD: { value: D }, uT: { value: new THREE.Vector3(tone, tone * lerp(1, .97, 1 - tone), tone * lerp(1, .93, 1 - tone)) }, uW: { value: new THREE.Color(d > .2 ? WHITES[hsh(v, 5) * 8 | 0] : '#ffffff') }, uK2: { value: T.P[N('Neck')].y - .05 }, uA: { value: new THREE.Color(v ? ['#14595e', '#2b2b33', '#5a2f4a', '#2f4a7a', '#6b5a3a', '#3f5f45'][v % 6] : '#14595e') }, uH: { value: [0, 1].map(i => T.P[N(T.side[i] + '_Hand')]) }, uF: { value: [0, 1].map(i => T.P[N(T.side[i] + '_Hand')].clone().sub(T.P[N(T.side[i] + '_Forearm')]).normalize()) }, uE1: { value: T.P[N('LEye')] }, uE2: { value: T.P[N('REye')] } };
+    m.defines = { ...m.defines }; if (head) m.defines.HEAD = 1; if (hair) m.defines.HAIR = 1; if (look === 'civ9') m.defines.ABAYA = 1; m.onBeforeCompile = s => { Object.assign(s.uniforms, U); PATCH(s); }; m.customProgramCacheKey = () => 'person';
   }
   // Cloth that hangs from the waist follows the hips, thighs and shins like real fabric
   hang(geo, material, fat = 1) {
@@ -49,8 +95,8 @@ export class Skin {
     } if (clip && !C[clip]) clip = null; if (clip) this.play(clip); else U = D = 0; if (this.cloth) D *= still ? .35 : .8; const kf = Math.min(1, dt * (punch ? 30 : 9)); this.wu += (U - this.wu) * kf; this.wl += (D - this.wl) * kf; if (rag) this.wu = this.wl = 0;
     const cl = C[this.cur], rate = this.cur === 'walk' ? clamp(sp / (this.spd.walk * this.s * .98), .5, 2.6) : 1; if (cl) { this.ct = (this.ct + dt * rate) % cl.d; if (this.prev) { this.fade = Math.min(1, this.fade + dt * 4); this.pt = (this.pt + dt) % C[this.prev].d; if (this.fade >= 1) this.prev = null; } }
     // --- puppet joint orientations in character space
-    const qt = this.qt ||= new Q(), qb = this.qb ||= new Q(), qh = this.qh ||= new Q(); qt.copy(M.tilt.quaternion); qb.copy(qt).multiply(M.body.quaternion); qh.copy(qb).multiply(M.head.quaternion);
-    const aim = (k, P) => { const bk = b[k]; if (!bk) return; const par = T.W[k], pq = ch[par] || T.B[par] || ID, loc = t1.copy(pq).invert().multiply(P), w = UPPER.test(k) ? this.wu : this.wl; if (w > .002 && cl) { const r = cl.q[k]; if (r) { t2.fromArray(r.evaluate(this.ct)); if (this.prev) { const r0 = C[this.prev].q[k]; if (r0) t2.copy(t3.fromArray(r0.evaluate(this.pt)).slerp(t2b.fromArray(r.evaluate(this.ct)), sm(this.fade))); } loc.slerp(t2, w); } } bk.quaternion.copy(loc); (ch[k] ||= new Q()).copy(pq).multiply(loc); };
+    const HS = `_${T.side[1]}_`, qt = this.qt ||= new Q(), qb = this.qb ||= new Q(), qh = this.qh ||= new Q(); qt.copy(M.tilt.quaternion); qb.copy(qt).multiply(M.body.quaternion); qh.copy(qb).multiply(M.head.quaternion);
+    const aim = (k, P) => { const bk = b[k]; if (!bk) return; const par = T.W[k], pq = ch[par] || T.B[par] || ID, loc = t1.copy(pq).invert().multiply(P), w = this.hold && HOLD.test(k) && k.includes(HS) ? 0 : UPPER.test(k) ? this.wu : this.wl; if (w > .002 && cl) { const r = cl.q[k]; if (r) { t2.fromArray(r.evaluate(this.ct)); if (this.prev) { const r0 = C[this.prev].q[k]; if (r0) t2.copy(t3.fromArray(r0.evaluate(this.pt)).slerp(t2b.fromArray(r.evaluate(this.ct)), sm(this.fade))); } loc.slerp(t2, w); } } bk.quaternion.copy(loc); (ch[k] ||= new Q()).copy(pq).multiply(loc); };
     const mix = (a, c, f) => tp.copy(a).slerp(c, f);
     aim(N('Pelvis'), mix(qt, qb, rag ? 1 : .3).multiply(T.B[N('Pelvis')])); aim(N('Spine'), mix(qt, qb, rag ? 1 : .5).multiply(T.B[N('Spine')])); aim(N('Spine1'), mix(qt, qb, rag ? 1 : .78).multiply(T.B[N('Spine1')])); aim(N('Spine2'), tp.copy(qb).multiply(T.B[N('Spine2')])); aim(N('Neck'), mix(qb, qh, .45).multiply(T.B[N('Neck')])); aim(N('Head'), tp.copy(qh).multiply(T.B[N('Head')]));
     for (const i of [0, 1]) {
@@ -68,6 +114,7 @@ export class Skin {
   freeze(yaw, dx, dy, dz, s) { const n = this.snap ||= {}, pel = N('Pelvis'), b = this.b, T = this.T; for (const k in b) if (this.ch[k]) (n[k] ||= new Q()).copy(b[k].quaternion); t1.setFromAxisAngle(v1.set(0, 1, 0), -yaw); const par = T.W[pel], pq = this.ch[par] || T.B[par] || ID; n[pel].copy(pq).invert().multiply(t1).multiply(this.ch[pel]); this.sp0 = (this.sp0 || new V()).copy(b[pel].position).add(v1.set(dx, dy, dz).multiplyScalar(1 / (s * this.s))).applyQuaternion(t1); }
   rise(M, dt) { M.gu = Math.max(0, M.gu - dt / .95); const w = sm(clamp(M.gu * 1.25 - .1)), { b, ch, T } = this, pel = N('Pelvis'); if (w <= 0) return; b[pel].position.lerp(this.sp0, w); for (const k in ch) { if (!b[k] || !this.snap[k]) continue; b[k].quaternion.slerp(this.snap[k], w); const par = T.W[k]; ch[k].copy(ch[par] || T.B[par] || ID).multiply(b[k].quaternion); } }
   attach(M) {
+    if (this.umb) { const i = this.inv ||= new THREE.Matrix4(); this.root.updateMatrixWorld(true); i.copy(M.root.matrixWorld).invert(); this.umb.visible = !!this.hold; this.umb.position.setFromMatrixPosition(this.b[N(T_(this) + '_Hand')].matrixWorld).applyMatrix4(i); this.umb.position.y -= .02; this.umb.position.z += .05; }
     const { b, T, s, ch } = this, inv = this.inv ||= new THREE.Matrix4(); if (!this.kids && !(this.kids = [this.crown, this.chest, this.hips, ...this.grip].some(g => g.children.length))) return; this.root.updateMatrixWorld(true); inv.copy(M.root.matrixWorld).invert(); const at = (k, out) => out.setFromMatrixPosition(b[k].matrixWorld).applyMatrix4(inv), put = (g, k, off) => { g.quaternion.copy(ch[k]).multiply(t1.copy(T.B[k]).invert()); g.position.copy(at(k, v2)).add(v1.copy(off).applyQuaternion(g.quaternion)); };
     const O = this.off ||= { crown: T.eye.clone().sub(T.P[N('Head')]).multiplyScalar(s), chest: T.P[N('Pelvis')].clone().sub(T.P[N('Spine2')]).multiplyScalar(s), hips: new V() }; put(this.crown, N('Head'), O.crown); put(this.chest, N('Spine2'), O.chest); put(this.hips, N('Pelvis'), O.hips);
     for (const i of [0, 1]) { const S = T.side[i], k = N(S + '_Hand'), g = this.grip[i]; g.quaternion.copy(ch[k]).multiply(t1.copy(T.B[k]).invert()).multiply(t2.copy(T.C[k]).invert()); g.position.copy(at(k, v2)).add(v1.set(0, .46, 0).applyQuaternion(g.quaternion)); }
@@ -79,7 +126,7 @@ export class Skin {
     const smile = /laugh|wave|dance|clap|hug|koka|cheer/.test(act) ? .8 : this.smile || 0, sad = /cry|scared/.test(act) ? .8 : 0, mad = /angry|point|cross/.test(act) ? .9 : this.mad || 0; set('AK_44_MouthSmileLeft', smile); set('AK_45_MouthSmileRight', smile); set('AK_30_MouthFrownLeft', Math.max(sad, mad * .4)); set('AK_31_MouthFrownRight', Math.max(sad, mad * .4)); set('AK_01_BrowDownLeft', mad); set('AK_02_BrowDownRight', mad); set('AK_03_BrowInnerUp', Math.max(sad, /shrug|think|phone/.test(act) ? .5 : 0)); set('AK_21_EyeWideLeft', act === 'scared' ? .8 : 0); set('AK_22_EyeWideRight', act === 'scared' ? .8 : 0);
   }
 }
-const tp = new Q(), tq = new Q(), t2b = new Q();
+const T_ = k => k.T.side[1], tp = new Q(), tq = new Q(), t2b = new Q();
 // Small rendered head shots for the dialogue box, phone and wanted posters
 let pr, ps, pc; const shots = {};
 export function headshot(k) {

@@ -5,9 +5,12 @@ import { UI, THREE, G, L, HIDES, clamp, lerp, rand, pick, hyp, dist, angDiff, st
 import { AU } from './audio.js';
 import { initParticles, updateParticles, burst, smokePuff, flame, fireball, chunks, shatter } from './fx.js';
 import { Model } from './models.js';
-import { rbox, carBody, wheelParts, paintMat, kindOf } from './carbody.js';
+import { umbrella, backpack, handbag, shopping } from './wardrobe.js';
+import { wheelParts } from './carbody.js';
+import { Bag, carMat, glassMat } from './bodyshop.js';
+import { person, isCar } from './coach.js';
 import { rig, lensG } from './rigs.js';
-import { isMoto, SPEC2, shape } from './garage.js';
+import { isMoto, SPEC2 } from './garage.js';
 import { LOOKS, emojiTex, glowTex, shadowTex, ringTex } from './sprites.js';
 import { W, scene, roadLift, groundY, isWater, collide, Batch, part, vehMat, trainModel, nearestEdge, nodes } from './world.js';
 
@@ -35,7 +38,7 @@ const shGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shMat = new T
 export class Char {
   constructor(look, x, z, o = {}) {
     this.x = x; this.z = z; this.y = o.y ?? groundY(x, z, 99 * (o.high || 0)); this.vx = this.vz = this.kx = this.kz = 0; this.vy = 0; this.flip = 0; this.back = false; this.phase = rand(6); this.punchT = 0; this.flash = 0; this.koT = 0; this.r = .7; this.alive = true; this.yaw = rand(6.28);
-    this.model = new Model(look); this.mat = this.model.mat; this.mesh = this.model.root; this.sh = new THREE.Mesh(shGeo, shMat); this.sh.renderOrder = 1; scene.add(this.mesh, this.sh); this.setLook(look); Object.assign(this, o); this.scale = (o.scale || 1) * (LOOKS[look].tall || 1); this.place(0);
+    this.model = new Model(look, o.v); this.mat = this.model.mat; this.mesh = this.model.root; this.sh = new THREE.Mesh(shGeo, shMat); this.sh.renderOrder = 1; scene.add(this.mesh, this.sh); this.setLook(look); Object.assign(this, o); this.scale = (o.scale || 1) * (LOOKS[look].tall || 1) * (o.v ? .95 + (o.v * .7548777 % 1) * .1 : 1); this.place(0);
   }
   setLook(k) { this.look = k; this.name = LOOKS[k].n; if (this.model.look !== k) { this.model.set(k); this.model.look = k; } this.scale = LOOKS[k].tall || 1; }
   remove() { scene.remove(this.mesh, this.sh); this.mat.dispose(); this.model.skin?.dispose(); this.bar && scene.remove(this.bar.a, this.bar.b); this.gone = true; }
@@ -152,9 +155,16 @@ export class Player extends Char {
 
 // ---------- Pedestrians ----------
 const YELPS = ['අයියෝ!', 'අම්මෝ!', 'මගේ කකුල!', 'උඹට පිස්සුද?!', 'මගේ කොත්තුව!', 'බුදු අම්මෝ!', 'මම මාමට කෝල් කරනවා!', 'මගේ බත් පාර්සලේ!'], SCARED = ['අර... අකුටේකා නේද?!', 'අකුටේකා! දුවපල්ලා!', 'මූගේ ඕරා එක සැරයි බං!', 'අම්මට සිරි!', 'ෆෝන් එක ගන්න සර්!', 'මම මුකුත් දැක්කේ නෑ!'];
+// A passer-by drawn at random: bag, backpack, shopping, and an umbrella for the rain or the midday sun
+export const someone = () => ({ v: 1 + Math.random() * 1e5 | 0 });
+function outfit(p, look, v) {
+  const k = p.model.skin; if (!k) return; const r = n => v * [.35714, .5698402, .8191725][n] % 1, fem = LOOKS[look].fem; if (/civ2$|civ4$|civ13/.test(look) && r(0) < .5) k.chest.add(backpack(v % 4)); else if (fem && look !== 'civ7' && r(0) < .55) k.chest.add(handbag(v % 4)); if (r(1) < .22 && !/civ6/.test(look)) k.grip[0].add(shopping((v >> 2) % 4));
+  if (r(2) < .55) { p.umb = r(2) < (fem ? .16 : .04) ? 2 : 1; k.umb = umbrella(fem ? 1 + v % 4 : v % 3 ? 0 : 2); k.umb.visible = false; p.model.root.add(k.umb); }
+}
 export class Ped extends Char {
-  constructor(look, x, z) { super(look, x, z); this.sp = /civ1$|civ7|civ10/.test(look) ? rand(1.5, 2) : rand(2.1, 3.3); this.hab = Math.random() < .14 ? 'phone' : null; this.panic = 0; this.hp = 30; }
+  constructor(look, x, z, o) { super(look, x, z, o); if (o?.v) outfit(this, look, o.v); this.sp = /civ1$|civ7|civ10/.test(look) ? rand(1.5, 2) : rand(2.1, 3.3); this.hab = Math.random() < .14 ? 'phone' : null; this.panic = 0; this.hp = 30; }
   think(dt) {
+    if (this.umb) { const k = this.model.skin, n = G.env.night || 0; if (k) { k.hold = !this.koT && !this.panic && !(this.scared > 0) && !(this.joy > 0) && !this.act && (G.rain > .2 || this.umb > 1 && G.hour > 9 && G.hour < 16 && n < .2); if (k.umb) k.umb.visible = k.hold; } }
     if (this.koT > 0) { this.koT -= dt; this.vx = this.vz = 0; this.step(dt); this.spin = lerp(this.spin || 0, 0, dt * 5); this.place(dt); if (this.koT <= 0) { this.koT = 0; this.act = null; this.joy = 0; if (Math.random() < .45 && !G.fight) { this.mad = 4; UI.bubble(this, pick(['උඹට ඔලුවක් නැද්ද බං?!', 'මගේ සෙරෙප්පුව කෝ?!', 'පොලීසියට කියනවා හොඳේ!', 'මම උඹේ අම්මව දන්නවා!'])); } else this.panic = 6; } return; }
     if (this.mad > 0) { this.mad -= dt; const p = G.player, d = dist(p, this); this.vx = this.vz = 0; this.faceA = Math.atan2(p.x - this.x, p.z - this.z); this.act = this.mad > 0 ? 'angry' : null; if (this.mad <= 0) this.faceA = undefined; if (d > 3 && d < 12) { this.vx = Math.sin(this.faceA) * 2.4; this.vz = Math.cos(this.faceA) * 2.4; } this.step(dt); this.place(dt); return; }
     if (!(this.scared > 0) && this.happy(dt)) return;
@@ -240,7 +250,7 @@ function scorch(x, y, z, r) { const m = new THREE.Mesh(shGeo, new THREE.MeshBasi
 export function leaves(x, z, r, p = 1) { const L = W.flora?.get(Math.floor(x / 40) * 4096 + Math.floor(z / 40)); if (!L) return; for (const t of L) if (hyp(t[0] - x, t[1] - z) < r + 1) { const y = groundY(t[0], t[1], 0), palm = t[3] === 'palm', s = t[2], X = t[0] + (palm ? Math.cos(t[4]) * 2.2 * s : 0), Z = t[1] - (palm ? Math.sin(t[4]) * 2.2 * s : 0); burst(X, y + (palm ? 8.6 : 5.4) * s, Z, { n: 6 + 14 * p | 0, k: 'leaf', c: palm ? ['#7f9440', '#8f8a45'] : ['#6e9a3c', '#527c30', '#a3a045'], v: 2.4, up: 1, g: 5, size: .42, life: 4.5, spread: palm ? 1.6 : 2.2 }); if (palm && p > .4) { chunks('ball', X, y + 8.6 * s, Z, { n: 1 + Math.random() * 3 | 0, c: ['#b98a2c', '#7d8f35'], v: 1.6, up: 1, sx: .55, sy: .62, sz: .55, life: 14, spread: .5 }); } } }
 const charM = new THREE.MeshStandardMaterial({ color: 0x17130f, roughness: .96, metalness: .1 });
 function wreck(v) {
-  const g = v.g; if (v.type === 'train' || dist(v, G.player) > 150) return void scene.remove(g); g.traverse(o => { if (o.isMesh) { if (o.geometry === lensG) o.visible = false; else o.material = charM; } else if (o.isSprite || o.isLight) o.visible = false; }); if (v.beam) v.beam.visible = false; let n = 0; for (const w of v.wheels || []) if (n < 2 && Math.random() < .6) { n++; w.visible = false; chunks('wheel', v.x + rand(-1, 1), v.y + 1, v.z + rand(-1, 1), { n: 1, c: '#1a1918', v: 9, up: 11, sx: 1.2, sy: 1.2, sz: 1.2, life: 16 }); }
+  const g = v.g; if (v.type === 'train' || dist(v, G.player) > 150) return void scene.remove(g); g.traverse(o => { if (o.isMesh) { if (o.geometry === lensG || o === v.glassM || o === v.headM || o === v.tailM || o === v.drvM) o.visible = false; else o.material = charM; } else if (o.isSprite || o.isLight) o.visible = false; }); if (v.beam) v.beam.visible = false; let n = 0; for (const w of v.wheels || []) if (n < 2 && Math.random() < .6) { n++; w.visible = false; chunks('wheel', v.x + rand(-1, 1), v.y + 1, v.z + rand(-1, 1), { n: 1, c: '#1a1918', v: 9, up: 11, sx: 1.2, sy: 1.2, sz: 1.2, life: 16 }); }
   chunks('metal', v.x, v.y + 1.6, v.z, { n: 14, c: ['#2a2522', '#4a4038', v.o_col || '#6b6f75'], v: 10, up: 12, sx: .9, sy: .05, sz: .6, life: 14, spread: 1 }); shatter(v.x, v.y + 2, v.z, 16, 9); v.wk = 1; v.vx *= .55; v.vz *= .55; v.w += rand(-1, 1); v.vy = clamp(11 / v.spec.mass ** .4, 4, 12); tip(v, rand(-1.2, 1.2), 0, (Math.random() < .5 ? -1 : 1) * (Math.random() < .4 && !v.spec.open ? rand(2.6, 3.6) : rand(.4, 2.2))); wrecks.push({ g, v, t: 0, r: v.spec.r, len: v.spec.len, get x() { return v.x; }, get y() { return v.y; }, get z() { return v.z; }, get h() { return v.h; } });
 }
 function wreckTick(dt) {
@@ -266,13 +276,13 @@ export const SPEC = {
   tuk: { name: 'ත්‍රීවිල් එක', max: 31, acc: 21, turn: 3.2, grip: 4.6, mass: 1, r: 1.7, len: 4.8, hp: 120, open: 1, seat: [.1, .55], pseat: [.4, -.85], col: ['#d42b2b', '#1f8f5f', '#2566b8', '#e8a317'] },
   wtuk: { name: 'යුද ත්‍රීවිල් එක', max: 37, acc: 27, turn: 3.1, grip: 6, mass: 2.4, r: 1.9, len: 5.2, hp: 420, open: 1, seat: [.1, .55], pseat: [.4, -.85], col: ['#4b5563'] },
   lorry: { name: 'අරලිය හාල් ලොරිය', max: 29, acc: 12, turn: 1.75, grip: 8, mass: 4.5, r: 2.2, len: 10, hp: 300, col: ['#1f7a4d'] },
-  van: { name: 'ඩිලිවරි වෑන් එක', max: 32, acc: 17, turn: 2.1, grip: 6.5, mass: 2.4, r: 2, len: 7.4, hp: 190, col: ['#f3f0e6'] },
-  sports: { name: 'නාමල්ගේ ස්පෝට්ස් කාර් එක', max: 54, acc: 36, turn: 2.6, grip: 4.2, mass: 1.3, r: 1.8, len: 6.4, hp: 170, nitro: 1, col: ['#ff7a00'] },
-  porsche: { name: 'ඇත්තටම පෝෂ් එකක්', max: 50, acc: 33, turn: 2.5, grip: 5, mass: 1.3, r: 1.8, len: 6.4, hp: 170, nitro: 1, col: ['#ffd23f'] },
-  jeep: { name: 'පොලිස් ජීප් එක', max: 41, acc: 27, turn: 2.5, grip: 6, mass: 1.9, r: 1.95, len: 6.4, hp: 170, col: ['#2f5fa8'] },
-  suv: { name: 'කළු ප්‍රාඩෝ එක', max: 41, acc: 24, turn: 2.2, grip: 6, mass: 2.1, r: 2, len: 6.8, hp: 200, col: ['#24222e', '#eee', '#3b4a5e'] },
-  alto: { name: 'ටියුන් කරපු ඇල්ටෝ එක', max: 47, acc: 31, turn: 2.8, grip: 5.4, mass: 1, r: 1.6, len: 5.2, hp: 120, nitro: 1, col: ['#e84a3a', '#5fb3d9', '#f2f2f2', '#7ac74f'] },
-  car: { name: 'ලීසිං කාර් එක', max: 37, acc: 21, turn: 2.4, grip: 6, mass: 1.5, r: 1.8, len: 6.4, hp: 150, col: ['#a9b8c8', '#c0392b', '#e8d9b0', '#3d6b8e', '#6a7f52'] },
+  van: { name: 'ඩිලිවරි වෑන් එක', max: 32, acc: 17, turn: 2.1, grip: 6.5, mass: 2.4, r: 2, len: 7.9, hp: 190, col: ['#f3f0e6'] },
+  sports: { name: 'නාමල්ගේ ස්පෝට්ස් කාර් එක', max: 54, acc: 36, turn: 2.6, grip: 4.2, mass: 1.3, r: 1.8, len: 7.0, hp: 170, nitro: 1, col: ['#ff7a00'] },
+  porsche: { name: 'ඇත්තටම පෝෂ් එකක්', max: 50, acc: 33, turn: 2.5, grip: 5, mass: 1.3, r: 1.8, len: 7.0, hp: 170, nitro: 1, col: ['#ffd23f'] },
+  jeep: { name: 'පොලිස් ජීප් එක', max: 41, acc: 27, turn: 2.5, grip: 6, mass: 1.9, r: 1.95, len: 7.2, hp: 170, col: ['#2f5fa8'] },
+  suv: { name: 'කළු ප්‍රාඩෝ එක', max: 41, acc: 24, turn: 2.2, grip: 6, mass: 2.1, r: 2, len: 7.7, hp: 200, col: ['#24222e', '#eee', '#3b4a5e'] },
+  alto: { name: 'ටියුන් කරපු ඇල්ටෝ එක', max: 47, acc: 31, turn: 2.8, grip: 5.4, mass: 1, r: 1.6, len: 5.7, hp: 120, nitro: 1, col: ['#e84a3a', '#5fb3d9', '#f2f2f2', '#7ac74f'] },
+  car: { name: 'ලීසිං කාර් එක', max: 37, acc: 21, turn: 2.4, grip: 6, mass: 1.5, r: 1.8, len: 7.2, hp: 150, col: ['#a9b8c8', '#c0392b', '#e8d9b0', '#3d6b8e', '#6a7f52'] },
   bus: { name: 'ප්‍රයිවට් බස් (බ්‍රේක් නෑ)', max: 34, acc: 13, turn: 1.5, grip: 7, mass: 5, r: 2.3, len: 11.5, hp: 340, col: ['#e84a3a', '#2b9bd6'] },
   cart: { name: 'බඩු ට්‍රොලිය', max: 35, acc: 24, turn: 3, grip: 6, mass: .9, r: 1.5, len: 4.4, hp: 130, open: 1, seat: [.2, .1], pseat: [.6, -1.2], col: ['#e8a317'] },
   barricade: { name: 'බැරියර් එක', max: 0, acc: 0, turn: 0, grip: 9, mass: 3, r: 2, len: 6.4, hp: 90, still: 1, col: ['#d42b2b'] },
@@ -280,27 +290,31 @@ export const SPEC = {
 };
 const mCache = {}, lampM = new THREE.MeshBasicMaterial({ color: 0xfff3c0 }), beamG = new THREE.PlaneGeometry(9, 17).rotateX(-Math.PI / 2).translate(0, .5, 9);
 export { lampM };
-const whG = {}; const wheelG = (w, m) => whG[w + '' + m] ||= (() => { const b = new Batch(); wheelParts((g, c, k) => b.add(g, 0, 0, 0, 1, 1, 1, c, 0, 0, 0, undefined, k), w, m); return b.geos()[0]; })();
+const whG = {}; const wheelG = (w, m, st) => whG[w + '' + m + st] ||= (() => { const b = new Bag(); wheelParts((g, c, k) => b.add(g, c, k), w, m, st); return b.geo(); })();
 export const beamM = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffe7a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
 Object.assign(SPEC, SPEC2);
+// The shape is built once per type; every other colour of it shares the same points and only gets its own paint
+const MARK = '#fe01fd', mk = new THREE.Color(MARK), shapes = {};
 function vehGeo(type, col) {
-  const k = type + col; if (mCache[k]) return mCache[k]; const a = new Batch(), b = new Batch(), P = (g, x, y, z, sx, sy, sz, c, ry = 0, rx = 0, rz = 0, ink = .16) => { const q = g === 'box' && rbox(sx, sy, sz); q ? a.add(q, x, y, z, 1, 1, 1, c, ry, rx, rz, undefined, kindOf(c)) : a.add(g, x, y, z, sx, sy, sz, c, ry, rx, rz, undefined, kindOf(c)); }, gl = '#26323d'; let wh, L = SPEC[type].len, tail = [[-.9, 1.1], [.9, 1.1]], head = [[-.9, 1.1], [.9, 1.1]];
-  const R = rig(type, (g, c, k) => a.add(g, 0, 0, 0, 1, 1, 1, c, 0, 0, 0, undefined, k), col, SPEC[type]);
-  const Q = shape(type, L); if (Q) carBody((g, c, k) => a.add(g, 0, 0, 0, 1, 1, 1, c, 0, 0, 0, undefined, k), { w: Q.w, l: Q.l, deck: Q.D, cab: Q.C, bot: Q.bot, wheel: [Q.l * .62, -Q.l * .62], col, tall: Q.jeep });
-  if (R) { wh = R.wh; head = R.head; tail = R.tail; }
-  return mCache[k] = { a: a.geos()[0], b: b.geos()[0], wh, tail, head };
+  const k = type + col; if (mCache[k]) return mCache[k];
+  const Z = shapes[type] ||= (() => { const out = { body: new Bag(), glass: new Bag(), head: new Bag(), tail: new Bag() }, R = rig(type, (g, c, k) => out.body.add(g, c, k ?? 0), MARK, SPEC[type], out), g = {}; for (const q in out) g[q] = out[q].geo(); return { ...R, g }; })();
+  const a = new THREE.BufferGeometry(), A = Z.g.body.attributes, C = A.color.array.slice(), q = new THREE.Color(col); for (let i = 0; i < C.length; i += 3) if (Math.abs(C[i] - mk.r) < .004 && C[i + 1] < .01 && Math.abs(C[i + 2] - mk.b) < .004) { C[i] = q.r; C[i + 1] = q.g; C[i + 2] = q.b; }
+  for (const n in A) a.setAttribute(n, n === 'color' ? new THREE.BufferAttribute(C, 3) : A[n]); a.boundingSphere = Z.g.body.boundingSphere; return mCache[k] = { a, ...Z };
 }
+// Built while the loading screen is up, so traffic never makes the game stutter
+export async function readyVehicles(step = () => { }) { const T = Object.keys(SPEC).filter(t => t !== 'train'); for (let i = 0; i < T.length; i++) { vehGeo(T[i], SPEC[T[i]].col[0]); step(i / T.length); if (i % 4 === 3) await new Promise(r => setTimeout(r)); } }
+const folk = []; const folkG = i => folk[i] ||= (() => { const b = new Bag(); rig('none', (g, c, k) => b.add(g, c, k ?? 0), '#fff', {}, null, K => person(K, 0, 0, 0, i)); return b.geo(); })();
 export class Vehicle {
   constructor(type, x, z, h = 0, o = {}) {
     this.type = type; const S = this.spec = SPEC[type]; this.x = x; this.z = z; this.h = h; this.y = groundY(x, z, o.y ?? 99) + (o.y || SPEC[type].still ? 0 : roadLift(x, z)); this.vx = this.vz = this.vf = this.vy = 0; this.throttle = this.steer = 0; this.hp = o.hp || S.hp; this.max = this.hp; this.nit = 1; this.wr = 0; this.roll = 0; Object.assign(this, o); this.hp = this.max; initBody(this); this.gc.fill(this.y);
     const g = this.g = new THREE.Group(); g.rotation.order = 'YXZ'; this.inner = new THREE.Group(); g.add(this.inner);
     if (type === 'train') { this.inner.add(trainModel(4)); this.wheels = []; this.br = []; scene.add(g); this.sync(0); return; }
-    const M = vehGeo(type, this.o_col = o.col || pick(S.col)), a = this.bodyM = new THREE.Mesh(M.a, paintMat); a.castShadow = true; this.inner.add(a);
-    const mo = isMoto(type), big = type === 'lorry' || type === 'bus' ? 1.37 : 1; this.wheels = M.wh.map(([wx, wz, ws]) => { const p = new THREE.Group(), q = (ws || big), w = new THREE.Mesh(wheelG(mo ? type === 'racebike' ? .3 : .22 : type === 'formula' ? .72 : .46, mo && type !== 'racebike' && type !== 'scooter'), paintMat); w.castShadow = true; mo ? w.scale.set(1, type === 'scooter' ? .88 : 1.05, type === 'scooter' ? .88 : 1.05) : w.scale.setScalar(q); p.position.set(wx, .62 * q, wz); p.add(w); p.w = w; p.q = q; p.front = wz > 0; p.y0 = p.position.y; g.add(p); return p; });
-    this.brM = new THREE.MeshBasicMaterial({ color: 0x7a1018 }); const put = (l, mt, z) => { const m = new THREE.Mesh(lensG, mt); if (l.length > 2) { m.position.set(l[0], l[1], l[2]); m.scale.set(l[3], l[4], l[5]); } else { m.position.set(l[0], l[1] + .1, z); m.scale.set(.4, .26, .14); } this.inner.add(m); }; for (const l of M.head) put(l, lampM, S.len / 2 - .1); for (const l of M.tail) put(l, this.brM, .1 - S.len / 2);
-    if (M.head.length) { this.beam = new THREE.Mesh(beamG, beamM); this.beam.renderOrder = 2; g.add(this.beam); }
-    if (type === 'jeep') { this.lb = [-.6, .6].map((lx, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.85, .34, .45), new THREE.MeshBasicMaterial({ color: i ? 0x2255ff : 0xff2222 })); m.position.set(lx, 3.42, -.4); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: i ? 0x3366ff : 0xff3333, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(4); s.position.y = .3; m.add(s); this.inner.add(m); return m; }); }
-    scene.add(g); if (this.npc && S.open) this.drv = new Char(pick(['civ0', 'civ2', 'civ4']), x, z); this.sync(0);
+    const M = vehGeo(type, this.o_col = o.col || pick(S.col)), a = this.bodyM = new THREE.Mesh(M.a, carMat); a.castShadow = a.receiveShadow = true; this.inner.add(a); if (M.g.glass) { const m = this.glassM = new THREE.Mesh(M.g.glass, glassMat); m.renderOrder = 1; this.inner.add(m); } if (M.seat) { const m = this.drvM = new THREE.Mesh(folkG(Math.random() * 7 | 0), carMat); m.position.set(...M.seat); m.visible = false; this.inner.add(m); }
+    const mo = isMoto(type); this.wheels = M.wh.map(([wx, wz, ws]) => { const p = new THREE.Group(), q = ws || 1, w = new THREE.Mesh(wheelG(mo ? type === 'racebike' ? .3 : .22 : type === 'formula' ? .72 : .44, mo && type !== 'racebike' && type !== 'scooter', M.style || (type === 'tractor' ? 'tractor' : type === 'formula' || type === 'racebike' ? 'sport' : 'star')), carMat); w.castShadow = true; mo ? w.scale.set(1, type === 'scooter' ? .88 : 1.05, type === 'scooter' ? .88 : 1.05) : w.scale.setScalar(q); p.position.set(wx, .62 * q, wz); p.add(w); p.w = w; p.q = q; p.front = wz > 0; p.y0 = p.position.y; g.add(p); return p; });
+    this.brM = new THREE.MeshBasicMaterial({ color: 0x7a1018 }); const put = (l, mt, z) => { const m = new THREE.Mesh(lensG, mt); if (l.length > 2) { m.position.set(l[0], l[1], l[2]); m.scale.set(l[3], l[4], l[5]); } else { m.position.set(l[0], l[1] + .1, z); m.scale.set(.4, .26, .14); } this.inner.add(m); }; if (M.g.head) { const m = this.headM = new THREE.Mesh(M.g.head, lampM); this.inner.add(m); } if (M.g.tail) { const m = this.tailM = new THREE.Mesh(M.g.tail, this.brM); this.inner.add(m); } for (const l of M.head) put(l, lampM, S.len / 2 - .1); for (const l of M.tail) put(l, this.brM, .1 - S.len / 2);
+    if (M.head.length || M.g.head) { this.beam = new THREE.Mesh(beamG, beamM); this.beam.renderOrder = 2; g.add(this.beam); }
+    if (type === 'jeep') { this.lb = [-.6, .6].map((lx, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(.85, .34, .45), new THREE.MeshBasicMaterial({ color: i ? 0x2255ff : 0xff2222 })); m.position.set(lx, 3.3, -.15); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: i ? 0x3366ff : 0xff3333, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(4); s.position.y = .3; m.add(s); this.inner.add(m); return m; }); }
+    scene.add(g); if (this.npc && S.open) this.drv = new Char(pick(['civ0', 'civ2', 'civ4', 'civ11', 'civ13', 'civ3']), x, z, someone()); this.sync(0);
   }
   remove() { scene.remove(this.g); this.gone = true; if (G.player.veh === this) G.player.exit(true); this.pax?.remove(); this.drv?.remove(); }
   update(dt) {
@@ -357,7 +371,7 @@ export class Vehicle {
       this.tr = undefined; const bike = isMoto(this.type); if (bike) { const lean = clamp(-Math.atan(this.vf * this.w / 26), -.75, .75); this.roll = lerp(this.roll, this.air ? this.roll * .98 : lean, Math.min(1, dt * 7)); g.rotation.z = this.roll; } else { this.roll = this.rl; g.rotation.z = this.rl; } g.rotation.x = this.nd; this.inner.position.y = -(this.sag || 0) + (bike ? 0 : Math.sin(G.t * 38 + this.x) * (this.type === 'tuk' ? .018 : .006) * (this.ai || G.player.veh === this ? 1 : 0));
       this.wr += this.vf * dt / .62; this.ws = (this.ws || 0) + (this.spinW ? 22 * dt : 0); for (const w of this.wheels) { const f = w.front, lx = w.position.x, lz = w.position.z, i = (lz > 0 ? 0 : 2) + (lx > 0 ? 1 : 0), yb = this.y - lz * this.nd + lx * (bike ? 0 : this.rl); w.position.y = w.y0 + clamp((lx ? this.gc[i] : (this.gc[i & 2] + this.gc[(i & 2) + 1]) / 2) - yb, -.32, .1); if (!(this.hand && !f && this.throttle <= 0)) w.w.rotation.x = (this.wr + (f ? 0 : this.ws)) / (w.q || 1); if (f) w.rotation.y = this.sa; }
     }
-    if (this.brM) { const on = this.throttle < 0 || this.hand; this.brM.color.setHex(on ? 0xff2030 : G.env.night > .4 ? 0xb01525 : 0x5a0c12).multiplyScalar(on ? 5 : G.env.night > .4 ? 2.4 : 1); } if (this.beam) this.beam.visible = G.env.night > .25 && (this.ai || G.player.veh === this); if (this.lb) { const on = this.cop && G.heat >= 1, f = Math.sin(G.t * 14) > 0; this.lb[0].children[0].visible = !!(on && f); this.lb[1].children[0].visible = !!(on && !f); }
+    if (this.drvM) this.drvM.visible = !!(this.npc || this.ai || G.player.veh === this) && !this.out; if (this.brM) { const on = this.throttle < 0 || this.hand && G.player.veh === this; this.brM.color.setHex(on ? 0xff1020 : G.env.night > .4 ? 0xb01525 : 0x7a0c12).multiplyScalar(on ? 3.2 : G.env.night > .4 ? 2.4 : 1); } if (this.beam) this.beam.visible = G.env.night > .25 && (this.ai || G.player.veh === this); if (this.lb) { const on = this.cop && G.heat >= 1, f = Math.sin(G.t * 14) > 0; this.lb[0].children[0].visible = !!(on && f); this.lb[1].children[0].visible = !!(on && !f); }
     if (this.pax) { seat(this.pax, this, S.pseat || S.seat || [0, 0], true); this.pax.place(dt); strap(this.pax, this, S.pseat || S.seat || [0, 0]); this.pax.show(!!S.open); this.pax.sh.visible = false; }
     if (this.drv) { seat(this.drv, this, S.seat); this.drv.place(dt); strap(this.drv, this, S.seat); this.drv.show(true); this.drv.sh.visible = false; }
   }
