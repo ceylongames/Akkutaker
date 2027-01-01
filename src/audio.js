@@ -65,10 +65,10 @@ export const AU = {
   update(dt) {
     if (!ctx) return; const n = ctx.currentTime, v = G.player?.veh, live = G.mode === 'play' && !G.paused;
     sequence();
-    if (live && v) { // pitch scales with speed, with fake gear steps
-      const sp = Math.abs(v.vf) / v.spec.max, gear = (sp * 4) % 1, big = v.spec.mass > 2 ? .55 : isMoto(v.type) || v.type === 'tuk' || v.type === 'wtuk' ? 1.5 : 1;
-      const f = (42 + sp * 70 + gear * 34 + (v.throttle ? 8 : 0)) * big;
-      eng.o1.frequency.setTargetAtTime(f, n, .05); eng.o2.frequency.setTargetAtTime(f * .503, n, .05); eng.f.frequency.setTargetAtTime(300 + sp * 1500, n, .08); eng.g.gain.setTargetAtTime(.075 + sp * .05, n, .08);
+    if (live && v) { // pitch follows the engine through the gearbox in physics.js
+      const sp = Math.abs(v.vf) / v.spec.max, rp = v.rpm || .15, on = v.throttle > 0 && !v.clu ? 1 : 0, big = v.spec.mass > 2 ? .55 : isMoto(v.type) || v.type === 'tuk' || v.type === 'wtuk' ? 1.5 : 1;
+      const f = (34 + rp * 104) * big;
+      eng.o1.frequency.setTargetAtTime(f, n, .05); eng.o2.frequency.setTargetAtTime(f * .503, n, .05); eng.f.frequency.setTargetAtTime(260 + rp * 900 + on * 450 + sp * 500, n, .06); eng.g.gain.setTargetAtTime(.06 + rp * .035 + on * .028, n, .06);
     } else eng.g.gain.setTargetAtTime(0, n, .1);
     let near = 1e9; if (live && G.heat >= 1) for (const c of G.vehicles) if (c.cop) near = Math.min(near, Math.hypot(c.x - G.player.x, c.z - G.player.z));
     sir.sg.gain.setTargetAtTime(clamp(1 - near / 130) * .05, n, .15); sir.so.frequency.setTargetAtTime((n * 1.6 % 1) < .5 ? 720 : 960, n, .03);

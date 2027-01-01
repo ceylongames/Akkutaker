@@ -19,7 +19,7 @@ export const SPEC2 = {
 };
 export const DYN2 = {
   racebike: { mu: 48, loose: .9, hc: .45, zeta: .6 }, scooter: { mu: 35, loose: .95, hc: .5, zeta: .45 }, bullet: { mu: 36, loose: .9, hc: .55, zeta: .4 }, dirt: { mu: 40, loose: .85, hc: .6, zeta: .4, off: 1 },
-  gt: { mu: 54, loose: .8, hc: .42, zeta: .7 }, formula: { mu: 66, loose: .82, hc: .3, zeta: .8 }, classic: { mu: 31, loose: .9, hc: .8, zeta: .3 }, beetle: { mu: 33, loose: .86, hc: .78, zeta: .32 }, muscle: { mu: 39, loose: .55, hc: .65, zeta: .4 },
+  gt: { mu: 51, loose: .8, hc: .42, zeta: .7, wing: .2 }, formula: { mu: 58, loose: .82, hc: .3, zeta: .8, wing: .4 }, classic: { mu: 31, loose: .9, hc: .8, zeta: .3 }, beetle: { mu: 33, loose: .86, hc: .78, zeta: .32 }, muscle: { mu: 39, loose: .55, hc: .65, zeta: .4 },
   pickup: { mu: 35, loose: .82, hc: 1, zeta: .32, off: .6 }, ambulance: { mu: 32, loose: .92, hc: 1.15, zeta: .34 }, tipper: { mu: 26, loose: .95, hc: 1.5, zeta: .28 }, tractor: { mu: 32, loose: .95, hc: 1, zeta: .3, off: 1 },
 };
 // What the sale yard asks for each one, in rupees
