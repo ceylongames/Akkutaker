@@ -8,6 +8,8 @@ import { nearRoad } from './ai.js';
 import { startMission, nextMain, teleport, freeSpot } from './engine.js';
 import { iconProp } from './props3d.js';
 import { drop } from './acts.js';
+import { TOURS, TOUR_RACES, nextTour, tourDone } from './tours.js';
+import { DEST } from './sites.js';
 import { burst, ring, Char, Ped } from './entities.js';
 
 // Mangoes come down one by one while you shake the branch
@@ -49,7 +51,7 @@ export const goldCount = () => [Object.keys(G.save.gold || {}).length, gold?.len
 
 // ---------- Discovering places ----------
 export const AREAS = [...TOWNS.map(t => [t[0], SI[t[0]], t[2], t[3], Math.max(t[4], t[5]) * 34 + 25]), ['kandy', 'මහනුවර', 0, 0, 170], ['col', 'කොළඹ', -545, 20, 130], ['nuw', 'නුවරඑළිය', 404, 176, 45], ['ell', 'ඇල්ල', 420, 262, 45], ['sig', 'සීගිරිය', 560, -960, 75], ['wend', 'ලෝකාන්තය', 720, 520, 45], ['sinh', 'සිංහරාජය', 330, 860, 80], ['matt', 'මත්තල ගුවන් තොටුපළ', 1420, 830, 80], ['knu', 'නකල්ස් කඳුවැටිය', 620, -330, 90], ['mih', 'මිහින්තලේ', 195, -1010, 45], ['yal', 'යාල', 72, 338, 60], ['neg', 'මීගමුව', -640, -96, 45], ['adm', 'ශ්‍රී පාදය', 300, 320, 40]];
-const QUIP = { ku: 'ඇතාට ගරු කරන්න.', ch: 'හැම කකුළුවෙක්ම මහත්තයෙක්.', an: 'සෙරෙප්පු පරිස්සං.', ja: 'අඹ රසයි. අව්ව සැරයි.', da: 'ලූනු මිල: විචල්‍යයි.', po: 'රජවරු ගියා. ටුවරිස්ට් ආවා.', tr: 'බත් පාර්සලේ අතේම තියාගන්න.', ba: 'මාළුවො පවා සිංදු කියනවා.', ar: 'රැල්ල එනකං ඉමු.', bd: 'කෝච්චිය ළඟයි. පැය දෙකයි.', hm: 'වරාය ඇත. නැව් නැත.', mt: 'මී කිරි අගනුවර.', ga: '1588 ඉඳන් පාර්කින් නෑ.', hi: 'කැස්බෑවො නිදි.', ka: 'මැංගුස් වාරෙ.', ra: 'දිලිසෙන හැමදේම වීදුරු.', kandy: 'වැව් රවුමේ ආදරේ කරන්න එපා.', col: 'මුහුද නොමිලේ. පාර්කින් නෑ.', nuw: 'සීතලයි. තේ බීපන්.', ell: 'හැමෝම පාලමේ ෆොටෝ ගන්නවා.', sig: 'පඩි 1200යි. ලිෆ්ට් නෑ.', wend: 'මෙතනින් එහා මුකුත් නෑ.', sinh: 'කූඩැල්ලො සාදරයෙන් පිළිගනී.', matt: 'මොනරු ටර්මිනල් 1.', knu: 'සිග්නල් නෑ. සැනසීම තියෙනවා.', mih: 'තව පඩි.', yal: 'කොටියට කතා කරන්න එපා.', neg: 'මාළු සුවඳ නොමිලේ.', adm: 'නගින්න. දණිස්ස පස්සෙ බලමු.' };
+const QUIP = { ...Object.fromEntries(DEST.map(d => ['d' + d.key, d.quip])), ku: 'ඇතාට ගරු කරන්න.', ch: 'හැම කකුළුවෙක්ම මහත්තයෙක්.', an: 'සෙරෙප්පු පරිස්සං.', ja: 'අඹ රසයි. අව්ව සැරයි.', da: 'ලූනු මිල: විචල්‍යයි.', po: 'රජවරු ගියා. ටුවරිස්ට් ආවා.', tr: 'බත් පාර්සලේ අතේම තියාගන්න.', ba: 'මාළුවො පවා සිංදු කියනවා.', ar: 'රැල්ල එනකං ඉමු.', bd: 'කෝච්චිය ළඟයි. පැය දෙකයි.', hm: 'වරාය ඇත. නැව් නැත.', mt: 'මී කිරි අගනුවර.', ga: '1588 ඉඳන් පාර්කින් නෑ.', hi: 'කැස්බෑවො නිදි.', ka: 'මැංගුස් වාරෙ.', ra: 'දිලිසෙන හැමදේම වීදුරු.', kandy: 'වැව් රවුමේ ආදරේ කරන්න එපා.', col: 'මුහුද නොමිලේ. පාර්කින් නෑ.', nuw: 'සීතලයි. තේ බීපන්.', ell: 'හැමෝම පාලමේ ෆොටෝ ගන්නවා.', sig: 'පඩි 1200යි. ලිෆ්ට් නෑ.', wend: 'මෙතනින් එහා මුකුත් නෑ.', sinh: 'කූඩැල්ලො සාදරයෙන් පිළිගනී.', matt: 'මොනරු ටර්මිනල් 1.', knu: 'සිග්නල් නෑ. සැනසීම තියෙනවා.', mih: 'තව පඩි.', yal: 'කොටියට කතා කරන්න එපා.', neg: 'මාළු සුවඳ නොමිලේ.', adm: 'නගින්න. දණිස්ස පස්සෙ බලමු.' };
 
 // ---------- Things that happen on the road ----------
 const rnd = () => { const k = pick(Object.keys(LOC2)); return k; };
@@ -70,12 +72,14 @@ export const R = { t: 6, open: false, ev: null, evT: 70, sub: 0 };
 export const rest = s => { R.t = s; R.open = false; };                    // seconds of free time before the story calls again
 export const openStory = quiet => { const n = nextMain(); if (!n || R.open) return; R.open = true; if (!quiet) { const w = caller(n); AU.sms(); UI.offer(w, n); } };
 export function caller(n) { for (const s of n.steps) for (const l of s.lines || (s.t === 'choice' || s.t === 'call' ? [s.who + ':'] : [])) { if (l[0] === '@') continue; const w = l.slice(0, l.indexOf(':')).replace('~', ''); if (!['narr', 'akkuwa', 'akuteka', 'police', 'swat', 'shadow', 'guard', 'mecha', 'phone', 'leopard'].includes(w)) return w; } return 'tharindu'; }
-export const fare = k => { const l = L(k), p = G.player; return Math.round((80 + dist(l, p) * .55) / 10) * 10; };
+export const fare = k => { const l = L(k), p = G.player; return Math.min(3500, Math.round((80 + dist(l, p) * .55) / 10) * 10); };
 export function bus(k, name) { const l = L(k), c = fare(k), p = G.player; if (G.m) return UI.toast('මුලින් මිෂන් එක ඉවර කරපන්.'); if (stars()) return UI.toast('පොලීසිය පස්සෙ එද්දි බස් එක නවත්තන්නෙ නෑ.'); if (G.save.cash < c) return UI.toast('සල්ලි මදි. කොන්දොස්තර හිනාවුණා.'); const d = dist(l, p); UI.phone(false); G.save.cash -= c; UI.money(-c); UI.fade(() => { p.exit(true); const q = freeSpot(l.x, l.z, 8, 3); teleport(q.x, q.z); G.hour = (G.hour + d / 450) % 24; G.envSnap = 5; AU.horn(); UI.toast(pick(['බස් එකේ ඉන්න තැනක් හම්බ වුණා. පුදුමයක්.', 'කොන්දොස්තර ඉතුරු සල්ලි දුන්නෙ නෑ.', 'ඇවිල්ලා! කකුල් දෙකම තාම තියෙනවා.'])); UI.place(name, 'බස් එකෙන් බැස්සා'); writeSave(); }); }
 
 // ---------- Marks for the map and the ground rings ----------
 export function roamMarks(out) {
   const p = G.player, s = G.save; for (const [k] of TOWNS) { if (!s.seen?.[k]) continue; const j = JOBS[k], l = L(j.s); if (!s.done[j.id]) out.push({ x: l.x + 9, z: l.z + 9, c: 'job', def: j }); }
+  for (const k in TOURS) { const j = nextTour(k); if (j) { const l = L(j.s); out.push({ x: l.x + 4, z: l.z + 4, c: 'job', def: j }); } } { const j = tourDone(); if (j) { const l = L(j.s); out.push({ x: l.x, z: l.z + 8, c: 'job', def: j }); } }
+  for (const r of TOUR_RACES) { if (!s.seen?.[r.id.slice(2)]) continue; const l = L(r.at); out.push({ x: l.x - 9, z: l.z + 9, c: 'race', def: r }); }
   for (const r of RACES) { if (!s.seen?.[r.id.slice(2)]) continue; const l = L(r.s); out.push({ x: l.x - 9, z: l.z + 9, c: 'race', def: r }); }
   for (const f of FISHING) { f.at ||= bank(f.tank); if (dist(f.at, p) < 900) out.push({ ...f.at, c: 'fish', def: f }); }
   if (R.ev) out.push({ x: R.ev.x, z: R.ev.z, c: 'ev', def: R.ev.def });
@@ -90,6 +94,7 @@ let slow = 0;
 export function roam(dt) {
   const p = G.player, s = G.save; s.seen ||= {}; s.gold ||= {}; if (!gold) makeGold(); if (G.talking || p.hp <= 0 || p.x > 20000) return;
   if (!R.open && (R.t -= dt) < 0 && !stars()) { const n = nextMain(); if (n?.id === '1-1') { R.open = true; return startMission(n, { tp: false }); } openStory(); }
+  if (!s.tourHint && Object.keys(s.done).length >= 2 && R.t > 2 && !stars()) { s.tourHint = 1; AU.sms(); UI.toast('කෙසෙල් රාජධානියෙන් මැසේජ් එකක්! ෆෝන් එකේ ලංකා ටුවර් බලපන්.'); }
   // Bananas: only the ones close by exist as objects
   if ((slow -= dt) < 0) { slow = .4; for (const g of gold) { const d = dist(g, p), on = d < 130 && !s.gold[g.i]; if (on && !g.o) { g.o = iconProp('🍌'); g.o.scale.multiplyScalar(1.35); g.o.position.set(g.x, groundY(g.x, g.z, 99) + 1.1, g.z); scene.add(g.o); near.push(g); } else if (!on && g.o) { scene.remove(g.o); g.o = null; near.splice(near.indexOf(g), 1); } }
     for (const [k, n, x, z, r] of AREAS) if (!s.seen[k] && hyp(p.x - x, p.z - z) < r) { s.seen[k] = 1; const first = Object.keys(s.seen).length <= 1; UI.place(n, QUIP[k] || ''); if (!first) { s.cash += 1500; UI.money(1500); s.resp += 10; AU.gong(); } writeSave(); break; } else if (s.seen[k] && k !== R.here && hyp(p.x - x, p.z - z) < r * .8) { if (R.here !== undefined) UI.place(n, ''); R.here = k; break; } }

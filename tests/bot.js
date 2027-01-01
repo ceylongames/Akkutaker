@@ -12,7 +12,7 @@ window.runBot = async (ids, maxSim = 420) => {
         const m = G.m; if (!m) break; if (m.dead) { log.push('FAILED:' + document.querySelector('#modal p')?.textContent); break; } const s = m.s, p = G.player; p.hp = p.max; if (s && last !== m.i) { last = m.i; stT = 0; log.push(s.t); if (window.SPOTS && !G.arena) for (const o of [...(s.spots || []), ...(s.A || []), ...(s.S ? [s.S] : []), ...(s.dp ? [s.dp] : [])]) SPOTS.push([id, s.t, o.x, o.z, s.act === 'photo' ? 12 : s.act === 'paintcar' ? 4.5 : s.mode === 'toss' ? 12 : 2.2, s.place || '']); }
         if (G.talking) { if (document.querySelector('#credits.on')) { document.querySelector('#credits .btn').click(); } else if (!document.querySelector('#med.on')) { UI.key('KeyE'); UI.key('KeyX'); UI.advance(); } else await sleep(30); }
         else if (s) {
-          stT++; const v = p.veh, at = (x, z) => { if (v) { v.x = x; v.z = z; v.vx = v.vz = 0; v.y = 0; } else { p.x = x; p.z = z; } };
+          stT++; const v = p.veh, at = (x, z) => { if (v) { v.x = x; v.z = z; v.vx = v.vz = 0; v.y = A.terrainH(x, z) + .1; } else { p.x = x; p.z = z; } };
           const off = () => v && p.exit(true), E = () => { if (s.near && !G.work) A.press('KeyE'); }; let W = null;
           const auto = q => { W = Array.isArray(q) ? { press: q } : q || {}; for (const k of ['up', 'down', 'left', 'right', 'e', 'space']) G.keys[k] = false; for (const k of W.press || []) A.press(k); Object.assign(G.keys, W.hold || {}); fine = 1; };
           if (G.work) { acts[G.work.name] = (acts[G.work.name] || 0) + 1; auto(G.work.A.auto?.()); }
@@ -30,7 +30,7 @@ window.runBot = async (ids, maxSim = 420) => {
           else if (s.t === 'mash') { if (stT % 2) s.space(); }
           else if (s.t === 'bush') { v && p.exit(true); at(s.d.x, s.d.z); if (s.near && !s.busy) A.press('KeyE'); }
           else if (s.t === 'jump') { if (!s.fly && s.v) { s.v.h = s.rp.h; s.v.x = s.rp.x + 3; s.v.z = s.rp.z; s.v.vx = -35; s.v.vz = 0; } }
-          else if (s.t === 'drift' && s.v) { at(s.c.x, s.c.z); s.v.vx = Math.sin(s.v.h) * 9 + Math.cos(s.v.h) * 7; s.v.vz = Math.cos(s.v.h) * 9 - Math.sin(s.v.h) * 7; }
+          else if (s.t === 'drift' && s.v) { if (Math.hypot(s.v.x - s.c.x, s.v.z - s.c.z) > 50) at(s.c.x, s.c.z); s.v.w = 0; s.v.vx = Math.sin(s.v.h) * 9 + Math.cos(s.v.h) * 7; s.v.vz = Math.cos(s.v.h) * 9 - Math.sin(s.v.h) * 7; }
         }
         if (fine) { A.tick(1 / 30); sim += 1 / 30; } else { tick(2); sim += .1; } if (!fine) G.keys.up = false; fine = 0; if (performance.now() - real > 25) { await sleep(0); real = performance.now(); }
       }

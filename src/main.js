@@ -19,6 +19,8 @@ import { WU, waveY, ripple } from './water.js'; import * as FX from './fx.js'; i
 import { fishStep } from './fishing.js';
 import { MIS, MAIN } from './missions.js';
 import { farTick, farStats } from './far.js';
+import { TOURS, TOUR_RACES } from './tours.js';
+import { DEST } from './sites.js';
 import { FT, farC, high, dryness, woods, paddy } from './farmap.js';
 import { buildStores, storeTick, STORES, buyCar, buyGun, carPic, gunPic } from './stores.js';
 import { gunTick, gunSt, gunKey, cycleGun, canShoot, foeGun, giveGun, GUNS, cast } from './guns.js';
@@ -115,4 +117,4 @@ let q = 0; function setQuality(n) { q = n; renderer.setPixelRatio(n ? 1 : Math.m
 function stepDown() { slow = 0; if (q < 3) setQuality(q + 1); }
 const draw = () => { const v = G.player.veh; POST.speed = v ? clamp((Math.abs(v.vf) - 26) / 45) * (v.nitro ? 1.5 : .8) : 0; renderFrame(scene, cam); if (G.snap) { const f = G.snap; G.snap = null; f(canvas.toDataURL('image/jpeg', .7)); } };
 let lastT = performance.now(), slow = 0; function frame(t) { requestAnimationFrame(frame); const raw = (t - lastT) / 1000, dt = clamp(raw, 0, .05); lastT = t; if (G.manual) return; tick(dt); draw(); if (raw < .2) slow = lerp(slow, dt, .015); if (slow > .028 && G.t > 6 && !document.hidden) stepDown(); } requestAnimationFrame(frame);
-if (/[?&]debug/.test(location.search)) window.AK = { sky, FT, farStats, farC, high, dryness, woods, paddy, home, nodes, edges, STORES, buyCar, buyGun, carPic, gunPic, Foe, gunSt, giveGun, GUNS, cast, Ped, waveY, ripple, FX, explode, walls, boxes, roadGap, nearestEdge, terrainH, loose, leaves, isWater, roadLift, camTick: updateCamera, begin, EVENTS, ACTS, fishStep, workKey, R, JOBS, RACES, FISHING, bus, headshot, addVehicle, G, UI, AU, tick, startMission, press, release, renderer, scene, cam, setHeat, render: draw, POST, W, setQuality, continueGame, newGame, L, teleport, next, fail, MIS, MAIN, route, LOC, collide, groundY, Model, iconProp, THREE };
+if (/[?&]debug/.test(location.search)) window.AK = { TOURS, TOUR_RACES, DEST, farTick, sky, FT, farStats, farC, high, dryness, woods, paddy, home, nodes, edges, STORES, buyCar, buyGun, carPic, gunPic, Foe, gunSt, giveGun, GUNS, cast, Ped, waveY, ripple, FX, explode, walls, boxes, roadGap, nearestEdge, terrainH, loose, leaves, isWater, roadLift, camTick: updateCamera, begin, EVENTS, ACTS, fishStep, workKey, R, JOBS, RACES, FISHING, bus, headshot, addVehicle, G, UI, AU, tick, startMission, press, release, renderer, scene, cam, setHeat, render: draw, POST, W, setQuality, continueGame, newGame, L, teleport, next, fail, MIS, MAIN, route, LOC, collide, groundY, Model, iconProp, THREE };
