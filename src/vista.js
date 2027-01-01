@@ -13,11 +13,13 @@ for (const [m, r] of [[item, 400], [way, 0]]) m.onBeforeCompile = s => { Object.
 // ---------- Simple shapes ----------
 const merge = (...l) => { const P = [], M = [], C = [], c = new THREE.Color(); for (const [g0, col] of l) { const g = g0.index ? g0.toNonIndexed() : g0; c.set(col); P.push(...g.attributes.position.array); M.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) C.push(c.r, c.g, c.b); } const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', P], ['normal', M], ['color', C]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); return g; };
 const roof = () => { const g = new THREE.ConeGeometry(.82, .42, 4, 1, true).rotateY(Math.PI / 4).translate(0, 1.16, 0); return g; }, box = () => new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
+// A tree from far away: three lumps, dark below and light on top
+const clump = () => { const g = merge(...[[0, .05, 0, .82], [.5, -.18, .25, .55], [-.45, -.1, -.3, .6]].map(([x, y, z, r]) => [new THREE.IcosahedronGeometry(r, 1).translate(x, y, z), '#ffffff'])), P = g.attributes.position, C = g.attributes.color; for (let i = 0; i < P.count; i++) { const k = 1 + .22 * Math.sin(P.getX(i) * 9 + P.getY(i) * 7) * Math.sin(P.getZ(i) * 8), v = .5 + .62 * Math.min(1, Math.max(0, P.getY(i) * .6 + .5)); P.setXYZ(i, P.getX(i) * k, P.getY(i) * k, P.getZ(i) * k); C.setXYZ(i, v, v, v * .9); } return g; };
 let ready = 0, mesh, back, hh = null, X = 1e9, Z = 1e9, job = null, sets = {}, sent = 0;
 function init(scene) {
   const mk = () => { const g = new THREE.BufferGeometry(), I = []; for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(N * N * 3), 3)); for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const q = j * N + i; I.push(q, q + N, q + 1, q + N, q + N + 1, q + 1); } g.setIndex(I); const m = new THREE.Mesh(g, land); m.frustumCulled = false; m.visible = false; scene.add(m); return m; }; mesh = mk(); back = mk();
   const inst = (g, n, mt = item) => { const m = new THREE.InstancedMesh(g, mt, n); m.frustumCulled = false; m.count = 0; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); return m; };
-  sets = { house: inst(merge([box(), '#ffffff'], [roof(), '#c0553a']), 2600), block: inst(merge([box(), '#ffffff']), 900), tree: inst(merge([new THREE.IcosahedronGeometry(1, 1), '#ffffff']), 3600), road: inst(merge([new THREE.BoxGeometry(1, .5, 1), '#77767a']), 2400, way) };
+  sets = { house: inst(merge([box(), '#ffffff'], [roof(), '#c0553a']), 2600), block: inst(merge([box(), '#ffffff']), 900), tree: inst(clump(), 3600), road: inst(merge([new THREE.BoxGeometry(1, .5, 1), '#77767a']), 2400, way) };
   ready = 1;
 }
 export const KH = {}; // how tall each kind of building is, filled in by far.js
