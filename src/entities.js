@@ -35,7 +35,7 @@ export class Char {
     this.model = new Model(look); this.mat = this.model.mat; this.mesh = this.model.root; this.sh = new THREE.Mesh(shGeo, shMat); this.sh.renderOrder = 1; scene.add(this.mesh, this.sh); this.setLook(look); Object.assign(this, o); this.scale = (o.scale || 1) * (LOOKS[look].tall || 1); this.place(0);
   }
   setLook(k) { this.look = k; this.name = LOOKS[k].n; if (this.model.look !== k) { this.model.set(k); this.model.look = k; } this.scale = LOOKS[k].tall || 1; }
-  remove() { scene.remove(this.mesh, this.sh); this.mat.dispose(); this.bar && scene.remove(this.bar.a, this.bar.b); this.gone = true; }
+  remove() { scene.remove(this.mesh, this.sh); this.mat.dispose(); this.model.skin?.dispose(); this.bar && scene.remove(this.bar.a, this.bar.b); this.gone = true; }
   // Kinematic step with knockback, walls and water
   step(dt, sp) {
     if (this.rag) return; if (this.fly) { this.fly = false; return; }

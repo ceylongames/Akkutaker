@@ -37,7 +37,7 @@ export class Skin {
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), leg = S(.1, -.4, y) * .94, k = S(-.45, -.95, y) * .8, r = S(-.13, .13, x); const w = [1 - leg, leg * (1 - r) * (1 - k), leg * r * (1 - k), leg * (1 - r) * k, leg * r * k]; const o = [0, 1, 2, 3, 4].sort((a, b) => w[b] - w[a]).slice(0, 4), t = o.reduce((a, j) => a + w[j], 0); o.forEach((j, n) => { ix[i * 4 + n] = j; wt[i * 4 + n] = w[j] / t; }); p.setXYZ(i, x / T.s + P.x, y / T.s + P.y, p.getZ(i) / T.s + P.z); }
     g.setAttribute('skinIndex', new THREE.BufferAttribute(ix, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(wt, 4)); g.computeBoundingSphere(); const o = new THREE.SkinnedMesh(g, material); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; this.root.add(o); o.bind(new THREE.Skeleton(names.map(n => this.b[n]), names.map(n => new THREE.Matrix4().copy(T.M[n]).invert())), new THREE.Matrix4()); this.cloth = (this.cloth || []).concat(o);
   }
-  dispose() { for (const c of this.cloth || []) { c.geometry.dispose(); c.skeleton.dispose(); } for (const m of this.mats) m.dispose(); }
+  dispose() { this.root.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); for (const c of this.cloth || []) { c.geometry.dispose(); c.skeleton.dispose(); } for (const m of this.mats) m.dispose(); }
   play(n) { if (this.cur === n) return; this.prev = this.cur; this.pt = this.ct; this.cur = n; this.ct = n === 'wave' ? .2 : n === 'walk' || n === 'stroll' ? this.ct % 1 : this.seed % (this.set[n]?.d || 1); this.fade = this.prev ? 0 : 1; }
   // o: the pose request; M: the puppet, already posed for this frame
   update(M, o, rag) {

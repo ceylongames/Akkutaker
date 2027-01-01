@@ -87,4 +87,9 @@ const cache = new Map(); export function lattice(ci, cj, home) {
   L = { h, c, p, mx }; cache.set(id, L); return L;
 }
 export function farH(x, z, home) { const ci = Math.floor(x / CH), cj = Math.floor(z / CH), L = lattice(ci, cj, home).h, fx = (x - ci * CH) / ST, fz = (z - cj * CH) / ST, i = Math.min(FN - 1, fx | 0), j = Math.min(FN - 1, fz | 0), u = fx - i, v = fz - j, q = j * (FN + 1) + i, a = L[q], b = L[q + 1], c = L[q + FN + 1], d = L[q + FN + 2]; return u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v); }
+// The same land, rough and quick, for the view in the distance
+export function coarse(x, z, home, out) {
+  const o = home(x, z), hl = high(x, z), dr = dryness(x, z); let y = o; if (o === null) { y = nat(x, z); if (PEAKS.length) y = peakH(x, z, y); const t = farTown(x, z, 100); if (t) y = lerp(t.y, y, smooth(t.r, t.r + 95, hyp(t.x - x, t.z - z))); roadAt(x, z); if (RD.d < 60) y = lerp(RD.y, y, smooth(10, 60, RD.d)); }
+  k.copy(K.grass).lerp(K.hill, clamp(hl * .8 + y / 60)).lerp(K.dry, dr * (1 - hl) * .75).lerp(K.jungle, smooth(.55, .75, woods(x, z)) * .6); if (o === null && y < 6) k.lerp(K.p1, paddy(x, z) * .7); if (y > 66) k.lerp(K.rock, clamp((y - 66) / 30) * .45); if (y < 1.5) k.lerp(K.sand, smooth(1.5, .2, y)); const t = farTown(x, z, 14); if (t) k.lerp(K.town, .5); out[0] = k.r; out[1] = k.g; out[2] = k.b; return y;
+}
 export const farC = (x, z, home, out) => { const ci = Math.floor(x / CH), cj = Math.floor(z / CH), c = lattice(ci, cj, home).c, q = (Math.round((z - cj * CH) / ST) * (FN + 1) + Math.round((x - ci * CH) / ST)) * 3; out[0] = c[q]; out[1] = c[q + 1]; out[2] = c[q + 2]; };

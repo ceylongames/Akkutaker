@@ -27,12 +27,14 @@ function bake() {
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x, nx = (H[y * S + (x + S - 1) % S] - H[y * S + (x + 1) % S]) * K, ny = (H[((y + S - 1) % S) * S + x] - H[((y + 1) % S) * S + x]) * K, n = 1 / Math.hypot(nx, ny, 1); d[o + i * 4] = (nx * n * .5 + .5) * 255; d[o + i * 4 + 1] = (ny * n * .5 + .5) * 255; } });
   const t = new THREE.DataArrayTexture(d, S, S, LAY.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
-export const GU = { surf: { value: bake() }, wet: { value: 0 }, time: { value: 0 }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color() } };
+export const GU = { surf: { value: bake() }, wet: { value: 0 }, time: { value: 0 }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color() }, cloud: { value: new THREE.Vector3() } };
+// Shadows of drifting clouds: needs the texture library and a ground position
+export const CLOUD = p => `{vec2 cq=${p}*.00062+uCl.xy;float cn=textureLod(uSurf,vec3(cq,6.),2.).b*.62+textureLod(uSurf,vec3(cq*2.7+.37,6.),2.).b*.38;sCl=1.-.55*uCl.z*smoothstep(.485,.535,cn);}`;
 const SCALE = '[11](.2,.13,.16,.16,.2,.19,.13,.22,.25,.06,.5)';
 // Adds world-space texture detail to a MeshStandardMaterial. mode: 'mt' reads a per-vertex layer, 'ground' blends grass/dirt by colour.
 export function surface(m, mode = 'mt', o = {}) {
   const prev = m.onBeforeCompile; m.onBeforeCompile = (s, r) => {
-    prev?.(s, r); s.uniforms.uSurf = GU.surf; s.uniforms.uWet = GU.wet;
+    prev?.(s, r); s.uniforms.uSurf = GU.surf; s.uniforms.uWet = GU.wet; s.uniforms.uCl = GU.cloud;
     s.vertexShader = 'varying vec3 vSW;varying vec3 vSN;' + (mode === 'mt' ? 'attribute float mt;flat varying float vMt;\n' : '\n') + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
 vec4 sq=vec4(transformed,1.);vec3 sn=normal;
 #ifdef USE_INSTANCING
@@ -40,7 +42,8 @@ sq=instanceMatrix*sq;sn=mat3(instanceMatrix)*sn;
 #endif
 vSW=(modelMatrix*sq).xyz;vSN=mat3(modelMatrix)*sn;${mode === 'mt' ? 'vMt=mt;' : ''}`);
     const obj = o.local ? 'vSL' : 'vSW';
-    s.fragmentShader = 'varying vec3 vSW;varying vec3 vSN;uniform highp sampler2DArray uSurf;uniform float uWet;float sR=1.;vec3 sNW;const float sSc[11]=float' + SCALE + ';' + (mode === 'mt' ? 'flat varying float vMt;' : '') + '\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = 'varying vec3 vSW;varying vec3 vSN;uniform highp sampler2DArray uSurf;uniform float uWet;uniform vec3 uCl;\n#define CLOUDS\nfloat sCl=1.;float sR=1.;vec3 sNW;const float sSc[11]=float' + SCALE + ';' + (mode === 'mt' ? 'flat varying float vMt;' : '') + '\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+${CLOUD('vSW.xz')}
 {vec3 wn=normalize(vSN);vec2 td=abs(wn.y)>.985?vec2(1.,0.):normalize(vec2(wn.z,-wn.x));vec3 sT=vec3(td.x,0.,td.y),sB=normalize(cross(wn,sT));vec2 uv=vec2(dot(${obj},sT),dot(${obj},sB));vec4 tx;float big=texture(uSurf,vec3(uv*.021,1.)).b*2.;float up=smoothstep(.6,.95,wn.y);float ns=1.;
 ${mode === 'ground' ? `float gw=smoothstep(.01,.07,diffuseColor.g-diffuseColor.r);float br=texture(uSurf,vec3(uv*.013,6.)).b;gw*=smoothstep(.36,.5,br+.1);vec4 a=texture(uSurf,vec3(uv*.17,5.)),a2=texture(uSurf,vec3(uv.yx*.043,5.)),b=texture(uSurf,vec3(uv*.11,6.));a=mix(a,a2,.4);tx=mix(b,a,gw);diffuseColor.rgb=mix(mix(diffuseColor.rgb,vec3(.33,.24,.14),.45),diffuseColor.rgb,gw);diffuseColor.rgb*=.62+.55*big;`
     : `int L=int(vMt+.5);tx=texture(uSurf,vec3(uv*sSc[L],float(L)));if(L==1||L==4||L==3){diffuseColor.rgb*=.5+.52*big;float str=texture(uSurf,vec3(uv*vec2(.09,.012),1.)).b;if(L==1&&up<.5)diffuseColor.rgb*=.72+.6*str;}if(L==0)ns=.4;`}
@@ -51,6 +54,19 @@ diffuseColor.rgb*=tx.b*2.;sR=tx.a;float pud=smoothstep(.36,.46,texture(uSurf,vec
 
 // ---------- Fog: softer exponential falloff everywhere ----------
 THREE.ShaderChunk.fog_fragment = '#ifdef USE_FOG\nfloat fogFactor=1.-exp(-pow(max(0.,vFogDepth-fogNear*.25)/fogFar*2.1,1.7));gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor);\n#endif';
+
+// One sun, two shadow maps: a sharp one around the player and a wide one (redrawn only now and then) for everything further off
+{ const k = 'lights_fragment_begin', c = THREE.ShaderChunk[k], a = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', i = c.indexOf(a); THREE.ShaderChunk[k] = c.slice(0, i) + `#if NUM_DIR_LIGHTS == 2 && defined( RE_Direct ) && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS == 2
+	getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+	#ifdef CLOUDS
+	directLight.color *= sCl;
+	#endif
+	if ( receiveShadow ) { vec3 c0 = vDirectionalShadowCoord[ 0 ].xyz, c1 = vDirectionalShadowCoord[ 1 ].xyz; vec2 e0 = abs( c0.xy - .5 ), e1 = abs( c1.xy - .5 ); float k0 = smoothstep( .44, .495, max( e0.x, e0.y ) ), k1 = smoothstep( .42, .495, max( e1.x, e1.y ) ), s0 = 1., s1 = 1.; DirectionalLightShadow D;
+	if ( k0 < 1. ) { D = directionalLightShadows[ 0 ]; s0 = getShadow( directionalShadowMap[ 0 ], D.shadowMapSize, D.shadowBias, D.shadowRadius, vDirectionalShadowCoord[ 0 ] ); }
+	if ( k0 > 0. && k1 < 1. ) { D = directionalLightShadows[ 1 ]; s1 = mix( getShadow( directionalShadowMap[ 1 ], D.shadowMapSize, D.shadowBias, D.shadowRadius, vDirectionalShadowCoord[ 1 ] ), 1., k1 ); }
+	directLight.color *= mix( s0, s1, k0 ); }
+	RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+#elif` + c.slice(i + 3); }
 
 // Highlights are clamped so tiny sun glints cannot overflow the HDR buffer
 THREE.ShaderChunk.opaque_fragment += '\ngl_FragColor.rgb=clamp(gl_FragColor.rgb,vec3(0.),vec3(14.));\n';

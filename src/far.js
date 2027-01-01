@@ -5,6 +5,7 @@ import { W, scene, MAT, home, terrainH, roadGap, roadMesh, capture, bld, part, s
 import { stall, STORES } from './stores.js';
 import { AREAS } from './roam.js';
 import { LAND } from './landmarks.js';
+import { vistaTick, KH } from './vista.js';
 
 // ---------- Shared models ----------
 const KIND = {}, SH = [['Bhathiya Hotel', 'බත් කඩේ', '#8a3a1f', '#ffe9b0'], ['Sudda Communication', 'ෆොටෝ කොපි', '#2566b8'], ['Nethmi Salon', 'සැලෝන්', '#8a3fa0'], ['Wasana Bakery', 'බේකරි', '#8a4b1f', '#ffe9b0'], ['Sampath Hardware', 'හාඩ්වෙයාර්', '#1f7a4d'], ['Lucky Lottery', 'ලොතරැයි', '#e8a317', '#17121f'], ['Podi Tyre House', 'ටයර් කඩේ', '#26262b', '#ffd23f'], ['Dilani Pharmacy', 'ෆාමසි', '#1f8f5f'], ['Three Star Phone', 'ෆෝන් කඩේ', '#c8242f'], ['Aiya Super', 'සුපර් එක', '#d42b2b', '#ffd23f']];
@@ -43,7 +44,7 @@ SH.forEach((s, i) => DEF['sh' + i] = [() => bld(0, 0, 12, 10, [5.2, 8.6, 6, 9, 5
 for (let i = 0; i < 6; i++) DEF['ho' + i] = [() => { bld(0, 0, 9 + i % 3 * 1.6, 8 + i % 2 * 1.6, 4.2 + i % 3 * .5, 0, { y: 0, hs: (i * .21 + .12) % 1, plain: 1, roof: i % 2 ? 'gable' : 'hip' }); p('box', -7, .9, 5, .2, 1.8, 5, '#d9c9a4'); }, 70, 420, 7, 6.6, 1];
 for (let i = 0; i < 5; i++) DEF['ta' + i] = [() => bld(0, 0, 13, 11, 17 + i * 5, 0, { y: 0, hs: (i * .19 + .3) % 1, color: ['#cfd8e3', '#e4dccb', '#b7c9c4', '#d6c4b0', '#9fb4c9'][i], sign: i % 2 ? SH[i] : undefined }), 40, 460, 7, 7, 1];
 
-W.prefabs = () => { for (const k in LAND) { const [fn, cap, R, hw, hd, far] = LAND[k]; DEF[k] = [fn, cap, R, hw, hd]; if (far) HERO.add(k); } for (const k in DEF) { const [fn, cap, R, hw, hd, tint] = DEF[k], q = capture(fn); KIND[k] = { cap, R, hw, hd, tint, boxes: q.boxes, geo: q, parts: [] }; } };
+W.prefabs = () => { for (const k in LAND) { const [fn, cap, R, hw, hd, far] = LAND[k]; DEF[k] = [fn, cap, R, hw, hd]; if (far) HERO.add(k); } for (const k in DEF) { const [fn, cap, R, hw, hd, tint] = DEF[k], q = capture(fn); KIND[k] = { cap, R, hw, hd, tint, boxes: q.boxes, geo: q, parts: [] }; } for (const k in KIND) if (/^(ho|sh|ta)\d$/.test(k)) { const K = KIND[k]; KH[k] = [K.hw, K.hd, Math.max(...K.boxes.map(b => b[4] || 5))]; } };
 const HERO = new Set(), heroes = []; // landmarks drawn even when their own piece of land is not loaded
 const shared = (K, list) => { K.a = new THREE.InstancedBufferAttribute(new Float32Array(K.cap * 16), 16); K.a.setUsage(THREE.DynamicDrawUsage); if (K.tint) K.t = new THREE.InstancedBufferAttribute(new Float32Array(K.cap * 3).fill(1), 3); K.items = []; for (const [g, mat, cast, tint] of list) { if (!g) continue; const m = new THREE.InstancedMesh(g, mat, 1); m.instanceMatrix = K.a; if (tint && K.t) m.instanceColor = K.t; m.count = 0; m.frustumCulled = false; m.castShadow = !!cast; m.receiveShadow = !!cast; if (mat === W.poolMat) m.renderOrder = 2; scene.add(m); K.parts.push(m); } };
 let ready = false; const boardM = {};
@@ -132,7 +133,7 @@ let own = null; function use(h, c, b) { const g = W.grass.userData.U; own ||= [W
 let far = false, lx = 1e9, lz = 0, ly = 9, tick = 0, spinT = 0; export const farStats = () => ({ chunks: live.size, queue: queue.length, items: [...live.values()].reduce((s, c) => s + c.items.length, 0), towns: FT.length, nodes: fNodes.length, km: Math.round(fEdges.reduce((s, e) => s + e.len, 0) * .0006) });
 export function farTick(dt) {
   if (!ready) return; const P = G.focus?.x ? G.focus : G.player, x = P.x, z = P.z, away = x > 20000; spinT += dt;
-  const m = Math.min(x - X0, z - Z0, X0 + NX * CELL - x, Z0 + NZ * CELL - z), now = !away && m < 470; if (!now && !live.size) return;
+  const m = Math.min(x - X0, z - Z0, X0 + NX * CELL - x, Z0 + NZ * CELL - z), now = !away && m < 470; vistaTick(x, z, tick % 10 === 0 ? live : null, scene, away); if (!now && !live.size) { tick++; return; }
   if (tick++ % 10 === 0 || dirty) { const ci = Math.floor(x / CH), cj = Math.floor(z / CH); for (const [k, C] of live) if (!now || rect(C.ci, C.cj, x, z) > R_OUT) unload(k, C); queue.length = 0; if (now) for (let i = ci - 2; i <= ci + 2; i++) for (let j = cj - 2; j <= cj + 2; j++) { const d = rect(i, j, x, z), X = i * CH, Z = j * CH; if (d < R_IN && !live.has(ck(i, j)) && !(inHome(X + 1, Z + 1) && inHome(X + CH - 1, Z + CH - 1) && inHome(X + 1, Z + CH - 1) && inHome(X + CH - 1, Z + 1))) queue.push([d, i, j]); } queue.sort((a, b) => a[0] - b[0]); }
   // Land right under you must be there at once; the rest arrives one piece per frame
   while (queue.length) { const [d, i, j] = queue.shift(); if (!live.has(ck(i, j))) load(i, j); if (d > 90) break; }
@@ -143,4 +144,6 @@ export function farTick(dt) {
     for (const k in KIND) { const K = KIND[k], l = K.items; for (let i = 0; i < l.length; i++) { K.a.array.set(l[i].m, i * 16); if (K.t && l[i].c) K.t.array.set(l[i].c, i * 3); } if (l.length) { K.a.needsUpdate = true; if (K.t) K.t.needsUpdate = true; } for (const q of K.parts) { q.count = l.length; q.visible = l.length > 0; } } }
   const B = KIND.blade; if (B.items.length) { B.items.forEach((o, i) => { O.position.set(o.x, o.y, o.z); O.rotation.set(0, o.ry, o.spin + spinT * 1.1, 'YXZ'); O.scale.setScalar(1); O.updateMatrix(); O.matrix.toArray(B.a.array, i * 16); }); B.a.needsUpdate = true; }
 }
+// Missions place trees, people and posters as a step begins, so the buildings around must already stand
+G.loadLand = (x, z, r = 250) => { if (!ready || x > 20000 || Math.min(x - X0, z - Z0, X0 + NX * CELL - x, Z0 + NZ * CELL - z) > r) return; const ci = Math.floor(x / CH), cj = Math.floor(z / CH); for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const X = i * CH, Z = j * CH; if (rect(i, j, x, z) < r && !live.has(ck(i, j)) && !(inHome(X + 1, Z + 1) && inHome(X + CH - 1, Z + CH - 1) && inHome(X + 1, Z + CH - 1) && inHome(X + CH - 1, Z + 1))) load(i, j); } };
 const dir = new THREE.Vector3(); void rand; void nIndex; void byEdge;

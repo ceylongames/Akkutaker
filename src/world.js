@@ -133,7 +133,8 @@ export class Batch {
     const e = o3.matrix.elements, k = this.chunk ? Math.floor(e[12] / this.chunk) + ',' + Math.floor(e[14] / this.chunk) : 0, B = this.b[k] ||= { p: [], n: [], c: [], m: [], u: [] }, gu = this.uv && g.userData.uv && g.attributes.uv, P = g.attributes.position, N = g.attributes.normal; col.set(color);
     for (let i = 0; i < P.count; i++) { v3.fromBufferAttribute(P, i).applyMatrix4(o3.matrix); B.p.push(v3.x, v3.y, v3.z); v3.fromBufferAttribute(N, i).applyMatrix3(n3).normalize(); B.n.push(v3.x, v3.y, v3.z); B.c.push(col.r, col.g, col.b); B.m.push(mt); if (this.uv) gu ? B.u.push(gu.getX(i), gu.getY(i)) : B.u.push(...WHITE); } return this;
   }
-  geos() { return Object.values(this.b).map(B => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); g.setAttribute('mt', new THREE.Float32BufferAttribute(B.m, 1)); if (this.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); g.computeBoundingSphere(); return g; }); }
+  // The working lists are far bigger than the finished meshes, so each is let go as soon as its mesh exists
+  geos() { const ks = Object.keys(this.b); if (!ks.length) return this.g || []; return this.g = ks.map(k => { const B = this.b[k]; delete this.b[k]; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(B.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(B.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(B.c, 3)); g.setAttribute('mt', new THREE.Float32BufferAttribute(B.m, 1)); if (this.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(B.u, 2)); g.computeBoundingSphere(); return g; }); }
   build(mat, parent, cast) { for (const g of this.geos()) { const m = new THREE.Mesh(g, mat); m.castShadow = !!cast; m.receiveShadow = !!cast; parent.add(m); } }
 }
 let S = new Batch(140), I = new Batch(140), WA = new Batch(200), WB = new Batch(200), cap = null;
@@ -180,7 +181,7 @@ export function buildWorld(sc) {
   const st = new THREE.Group(); scene.add(st); S.build(M.solid, st, true); WA.build(M.winA, st); WB.build(M.winB, st); W.roomMat = buildRooms(scene, occlude).material;
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(sP, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(sNo, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(sUV, 2)); const t = new THREE.CanvasTexture(sCv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; W.signMat = occlude(new THREE.MeshStandardMaterial({ map: t, roughness: .45, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .1 })); scene.add(new THREE.Mesh(g, W.signMat));
   st.children.forEach(m => { m.geometry.computeBoundingSphere(); W.far.push(m); });
-  let q = 0; anims.push(() => { if (q++ % 12) return; const c = G.camera.position, R = scene.fog.far; for (const m of W.far) { const b = m.isInstancedMesh ? m.boundingSphere : m.geometry.boundingSphere; m.visible = hyp(b.center.x - c.x, b.center.z - c.z) - b.radius < R; } });
+  let q = 0; anims.push(() => { if (q++ % 12) return; const c = G.camera.position, FR = scene.fog.far; for (const m of W.far) { const R = m.material === W.groundMat ? FR * 2 : Math.min(W.seeR || 650, FR * 1.4); const b = m.isInstancedMesh ? m.boundingSphere : m.geometry.boundingSphere; m.visible = hyp(b.center.x - c.x, b.center.z - c.z) - b.radius < R; } });
   W.win = M.winA; W.winB = M.winB; growRoads(); W.onGrown?.();
 }
 function buildGround() {
