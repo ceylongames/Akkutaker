@@ -6,9 +6,9 @@ import { GUNS, giveGun, gunMesh, gunSt } from './guns.js';
 import { PRICE, SPEC2 } from './garage.js';
 import { SPEC, Vehicle } from './entities.js';
 import { spawnNear } from './ai.js';
-import { scene, terrainH, verge, part, addBox, sign, nearestEdge } from './world.js';
+import { W, scene, terrainH, verge, part, addBox, sign, nearestEdge } from './world.js';
 
-export const STORES = []; // { k: 'gun' | 'car' | 'food', x, z, ry }
+export const STORES = W.stores = []; // { k: 'gun' | 'car' | 'food', x, z, ry }
 export const KINDS = { gun: ['ආයුධ කඩේ', '#ff5a3c', '🔫'], car: ['වාහන සේල් එක', '#35e0ff', '🚗'], food: ['කොත්තු කරත්තේ', '#8df07a', '🍛'] };
 const near = [['gun', 40, -92], ['car', -52, -100], ['food', 24, -66], ['gun', -500, -40], ['car', -470, 70], ['food', -560, 20], ['food', 390, 70], ['car', 430, 40], ['food', -110, 150]];
 export function stall(k, q, y, ry) { const c = Math.cos(ry), s = Math.sin(ry), P = (g, X, Y, Z, a, b, d, col, r = 0, rx = 0, rz = 0) => part(g, q.x + X * c + Z * s, y + Y, q.z - X * s + Z * c, a, b, d, col, ry + r, rx, rz); 

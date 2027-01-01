@@ -1,4 +1,5 @@
 // ============ PHYSICS: tyres, suspension, impulses, loose props, ragdolls ============
+import { toOld } from './lanka.js';
 import { THREE, G, clamp, lerp, hyp, rand } from './config.js';
 import { AU } from './audio.js';
 import { burst } from './fx.js';
@@ -35,7 +36,7 @@ export function engine(v, dt, a, max) {
 const Fw = [S0, S0, S0, S0]; // spring force on each wheel this substep, per unit mass
 export function stepVehicle(v, dt, drive) {
   const S = v.spec, D = v.D, mine = G.player.veh === v, L = v.wb, a = L / 2, mo = isMoto(v.type), T = v.tw;
-  if (mine) { v.sT = (v.sT || 0) - dt; if (v.sT < 0) { v.sT = .12; v.surf = v.y > 3 && groundY(v.x, v.z, v.y) > groundY(v.x, v.z, -99) + 1 ? 0 : clamp((roadGap(v.x, v.z) - 6.5) / 3) * (Math.abs(v.x) < 150 && Math.abs(v.z) < 125 ? .35 : v.z < -170 && v.x < -320 ? 0 : 1); } }
+  if (mine) { v.sT = (v.sT || 0) - dt; if (v.sT < 0) { v.sT = .12; v.surf = v.y > 3 && groundY(v.x, v.z, v.y) > groundY(v.x, v.z, -99) + 1 ? 0 : clamp((roadGap(v.x, v.z) - 6.5) / 3) * (([x, z]) => Math.abs(x) < 150 && Math.abs(z) < 125 ? .35 : z < -170 && x < -320 && z > -300 ? 0 : 1)(toOld(v.x, v.z)); } }
   const wing = D.wing || 0, mu = D.mu * (S.wet || 1) * (1 - .2 * (G.rain || 0)) * (1 - .24 * v.surf * (1 - (D.off || 0))) * (v.stun > 0 ? .5 : 1) * (1 + wing * clamp(v.vf / S.max) ** 2); if (v.stun > 0) v.stun -= dt;
   const ld = v.ld || (v.ld = [.25, .25, .25, .25]), n = Math.max(1, Math.ceil(dt * (mine || v.near !== false ? 90 : 60))), h = dt / n; let axs = 0, als = 0, slip = 0, sf = 0;
   for (let q = 0; q < n; q++) {

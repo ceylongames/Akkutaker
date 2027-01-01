@@ -1,6 +1,7 @@
 // ============ CONFIG & CONSTANTS ============
 import * as THREE from 'three';
 import { growIsland, LOC2 } from './island.js';
+import { M } from './lanka.js';
 export { THREE };
 
 // Shared mutable game state. Every module reads/writes this one object.
@@ -66,7 +67,8 @@ export const LOC = {
   galle: [-641, 20], port: [-638, 160], yacht: [-628, 140], ramp: [-650, 140], negombo: [-640, -96], airport: [-466, -180], runway0: [-560, -225], runway1: [-365, -225],
   dup: [-540, 60], exp1: [-100, 255], exp2: [-220, 280], exp3: [-360, 245], exp4: [-480, 175], south: [0, 185], scrap: [165, 115], lab: [150, 72], train: [40000, 0], ...LOC2,
 };
-export const L = k => { const a = Array.isArray(k) ? k : LOC[k] || NODES[k]; if (!a) throw new Error('No location ' + k); return { x: a[0], z: a[1] }; };
+export const L = k => { const a = Array.isArray(k) ? k : LOC[k] || NODES[k]; if (!a) throw new Error('No location ' + k); const [x, z] = M(a[0], a[1]); return { x, z }; };
+export const L0 = k => { const a = Array.isArray(k) ? k : LOC[k] || NODES[k]; return { x: a[0], z: a[1] }; }; // where it stands on the drawing board
 
 export const LAKE = { x: 0, z: 0, rx: 53, rz: 35 };
 export const HIDES = [{ x: -32, z: 146, r: 15, n: 'Dark Alley' }, { x: -184, z: 160, r: 18, n: 'Pilikanna' }, { x: -452, z: -22, r: 15, n: 'Basement Parking' }, { x: 290, z: -48, r: 15, n: 'Spooky Cave' }];

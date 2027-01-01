@@ -2,11 +2,13 @@
 import { THREE, hyp } from './config.js';
 import { coarse, farTown, FT, fNodes, fEdges, woods, high, dryness, CH } from './farmap.js';
 import { GU, CLOUD } from './gfx.js';
-import { home, X0, Z0, CELL, NX, NZ } from './world.js';
+import { home } from './world.js';
+import { PATCH } from './lanka.js';
+const NP = 6;
 const GS = 80, N = 89, HALF = (N - 1) / 2 * GS, MN = 32, mask = new Uint8Array(MN * MN), mTex = new THREE.DataTexture(mask, MN, MN, THREE.RedFormat, THREE.UnsignedByteType);
-const U = { uMk: { value: mTex }, uMo: { value: new THREE.Vector2() }, uHo: { value: new THREE.Vector4(X0 + 6, Z0 + 6, X0 + NX * CELL - 6, Z0 + NZ * CELL - 6) } };
+const U = { uMk: { value: mTex }, uMo: { value: new THREE.Vector2() }, uHo: { value: Array.from({ length: NP }, () => new THREE.Vector4(1, 1, 0, 0)) } };
 // Anything that stands where the real world is loaded disappears
-const TEST = 'uniform sampler2D uMk;uniform vec2 uMo;uniform vec4 uHo;bool gone(vec2 p){if(p.x>uHo.x&&p.y>uHo.y&&p.x<uHo.z&&p.y<uHo.w)return true;vec2 q=(p/' + CH.toFixed(1) + '-uMo)/' + MN.toFixed(1) + ';return q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.&&texture2D(uMk,q).r>.5;}';
+const TEST = 'uniform sampler2D uMk;uniform vec2 uMo;uniform vec4 uHo[6];bool gone(vec2 p){for(int i=0;i<6;i++)if(p.x>uHo[i].x&&p.y>uHo[i].y&&p.x<uHo[i].z&&p.y<uHo[i].w)return true;vec2 q=(p/' + CH.toFixed(1) + '-uMo)/' + MN.toFixed(1) + ';return q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.&&texture2D(uMk,q).r>.5;}';
 const land = new THREE.MeshLambertMaterial({ vertexColors: true }), item = new THREE.MeshLambertMaterial({ vertexColors: true }), way = new THREE.MeshLambertMaterial({ vertexColors: true });
 land.onBeforeCompile = s => { Object.assign(s.uniforms, U, { uSurf: GU.surf, uCl: GU.cloud }); s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vP;void main() {vP=position.xz;'); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vP;uniform highp sampler2DArray uSurf;uniform vec3 uCl;\n#define CLOUDS\nfloat sCl=1.;' + TEST + 'void main() {if(gone(vP))discard;' + CLOUD('vP') + 'float dt=textureLod(uSurf,vec3(vP*.004,5.),1.).b;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=.5+1.15*dt;'); };
 for (const [m, r] of [[item, 400], [way, 0]]) m.onBeforeCompile = s => { Object.assign(s.uniforms, U, { uNr: { value: r } }); s.vertexShader = s.vertexShader.replace('void main() {', TEST + 'uniform float uNr;void main() {').replace('#include <begin_vertex>', 'vec3 transformed=position;vec2 io=vec2(instanceMatrix[3][0],instanceMatrix[3][2]);if(gone(io)&&(uNr<1.||distance(io,cameraPosition.xz)<uNr))transformed*=0.;'); };
@@ -19,7 +21,7 @@ let ready = 0, mesh, back, hh = null, X = 1e9, Z = 1e9, job = null, sets = {}, s
 function init(scene) {
   const mk = () => { const g = new THREE.BufferGeometry(), I = []; for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(N * N * 3), 3)); for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const q = j * N + i; I.push(q, q + N, q + 1, q + N, q + N + 1, q + 1); } g.setIndex(I); const m = new THREE.Mesh(g, land); m.frustumCulled = false; m.visible = false; scene.add(m); return m; }; mesh = mk(); back = mk();
   const inst = (g, n, mt = item) => { const m = new THREE.InstancedMesh(g, mt, n); m.frustumCulled = false; m.count = 0; m.setColorAt(0, new THREE.Color(1, 1, 1)); scene.add(m); return m; };
-  sets = { house: inst(merge([box(), '#ffffff'], [roof(), '#c0553a']), 2600), block: inst(merge([box(), '#ffffff']), 900), tree: inst(clump(), 3600), road: inst(merge([new THREE.BoxGeometry(1, .5, 1), '#77767a']), 2400, way) };
+  sets = { house: inst(merge([box(), '#ffffff'], [roof(), '#c0553a']), 3400), block: inst(merge([box(), '#ffffff']), 1100), tree: inst(clump(), 3600), road: inst(merge([new THREE.BoxGeometry(1, .5, 1), '#77767a']), 2400, way) };
   ready = 1;
 }
 export const KH = {}; // how tall each kind of building is, filled in by far.js
@@ -35,6 +37,7 @@ const at = (x, z) => { const u = (x - X + HALF) / GS, v = (z - Z + HALF) / GS, i
 function fill() {
   const n = { house: 0, block: 0, tree: 0, road: 0 }, put = (k, x, y, z, sx, sy, sz, ry, col) => { const m = sets[k]; if (n[k] >= m.instanceMatrix.count) return; O.position.set(x, y, z); O.rotation.set(0, ry, 0); O.scale.set(sx, sy, sz); O.updateMatrix(); m.setMatrixAt(n[k], O.matrix); m.setColorAt(n[k]++, C.set(col)); };
   for (const t of FT.filter(t => hyp(t.x - X, t.z - Z) < 3100).sort((a, b) => hyp(a.x - X, a.z - Z) - hyp(b.x - X, b.z - Z))) for (const o of t.items || []) { const H = KH[o.k]; if (!H || o.hero) continue; const big = H[2] > 12, y = at(o.x, o.z), c = PAL[Math.abs(o.x * 7 + o.z * 3 | 0) % 7]; put(big || /^sh|fuel|halt/.test(o.k) && H[2] > 6.5 ? 'block' : 'house', o.x, y - 1.5, o.z, H[0] * 1.8, H[2] * (big ? 1 : .8) + 1.5, H[1] * 1.8, o.ry, c); }
+  for (const p of PATCH) if (hyp(p.mx - X, p.mz - Z) < 3300) for (const o of p.items || []) put(o.h > 12 ? 'block' : 'house', o.x, o.y - 1.5, o.z, o.w, o.h * (o.h > 12 ? 1 : .8) + 1.5, o.d, o.ry, PAL[Math.abs(o.x * 7 + o.z * 3 | 0) % 7]);
   const q = 60, gx = Math.round(X / q) * q, gz = Math.round(Z / q) * q; for (let r = 7; r < 42; r++) for (let s = -r; s < r; s++) for (const [i, j] of [[s, -r], [r, s], [-s, r], [-r, -s]]) { const a = gx + i * q, b = gz + j * q, h = Math.abs(Math.sin(a * 12.9 + b * 78.2) * 43758.5) % 1, h2 = h * 97 % 1, x = a + h * 50, z = b + h2 * 50, w = woods(x, z); if (h2 > w * 1.15 + (high(x, z) > .5 ? .12 : -.12) - dryness(x, z) * .12) continue; const y = at(x, z); if (y < 1.5 || farTown(x, z, 10)) continue; const g = 5.5 + h * 5; put('tree', x, y + g * .5, z, g * (1 + h2 * .7), g, g * 1.2, h * 6, ['#4f7a35', '#5d8a3a', '#47702f', '#6a8f42'][h * 40 & 3]); }
   for (const e of fEdges) { const A = fNodes[e.a], B = fNodes[e.b], x = (A.x + B.x) / 2, z = (A.z + B.z) / 2; if (Math.abs(x - X) > 2100 || Math.abs(z - Z) > 2100) continue; const ya = Math.max(at(A.x, A.z), A.y) + .5, yb = Math.max(at(B.x, B.z), B.y) + .5; if (n.road >= 2400) break; const L = hyp(B.x - A.x, B.z - A.z); O.position.set(x, (ya + yb) / 2, z); O.rotation.set(-Math.atan2(yb - ya, L), Math.atan2(B.x - A.x, B.z - A.z), 0, 'YXZ'); O.scale.set(e.urban ? 11 : 13, 1, L + 4); O.updateMatrix(); O.rotation.order = 'XYZ'; sets.road.setMatrixAt(n.road, O.matrix); sets.road.setColorAt(n.road++, C.set('#ffffff')); }
   for (const k in sets) { const m = sets[k]; m.count = n[k]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } sent = Object.values(n).reduce((a, b) => a + b);
@@ -42,6 +45,7 @@ function fill() {
 export const vista = { on: true, stats: () => ({ X, Z, sent, busy: !!job }) };
 export function vistaTick(x, z, live, scene, away) {
   if (!ready) init(scene); const vis = vista.on && !away; mesh.visible = vis && X < 1e8; for (const k in sets) sets[k].visible = vis; if (!vis) return;
+  let np = 0; for (const p of PATCH) { const on = hyp(Math.max(p.W[0] - x, 0, x - p.W[2]), Math.max(p.W[1] - z, 0, z - p.W[3])) < 700 && np < NP; if (p.mesh) p.mesh.visible = on; if (on) U.uHo.value[np++].set(p.W[0] + 4, p.W[1] + 4, p.W[2] - 4, p.W[3] - 4); } while (np < NP) U.uHo.value[np++].set(1, 1, 0, 0);
   const ox = Math.floor(x / CH) - MN / 2, oz = Math.floor(z / CH) - MN / 2; U.uMo.value.set(ox, oz); if (live) { mask.fill(0); for (const c of live.values()) { const i = c.ci - ox, j = c.cj - oz; if (i >= 0 && j >= 0 && i < MN && j < MN) mask[j * MN + i] = 255; } mTex.needsUpdate = true; }
   const d = Math.max(Math.abs(x - X), Math.abs(z - Z)); if (!job && d > 420) begin(x, z); if (job) rows(d > 2200 ? N : 3);
 }

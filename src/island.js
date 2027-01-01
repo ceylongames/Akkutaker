@@ -1,4 +1,5 @@
 // ============ THE BIG ISLAND: every town, road and landmark outside the old Kandy to Colombo area ============
+import { isleS } from './lanka.js';
 // Town: key, name, centre x, z, columns, rows, wall style
 export const TOWNS = [
   ['ku', 'KURUNEGALA', -300, -620, 3, 3], ['ch', 'CHILAW', -560, -820, 2, 2], ['an', 'ANURADHAPURA', 0, -1080, 3, 3], ['ja', 'JAFFNA', 300, -1520, 4, 2], ['da', 'DAMBULLA', 330, -640, 3, 2], ['po', 'POLONNARUWA', 860, -820, 2, 3],
@@ -18,13 +19,24 @@ const LINKS = [
   ['hi00', [[-540, 900], [-600, 760], [-610, 660]], 'ka01'], ['ka00', [[-600, 420], [-560, 290]], 'X4'], ['Y3', [[70, 450], [10, 580], [-50, 650]], 'ra10'], ['ra00', [[-190, 700]], 'j1'], ['j1', [[-380, 620]], 'ka11'],
   ['X3', [[-345, 400], [-320, 540]], 'j1', 'X'], ['j1', [[-220, 830], [-120, 1100], [50, 1240]], 'ga00', 'X'], ['ra21', [[90, 800]], 'j2'], ['T9', [[372, 330], [385, 450], [310, 620]], 'j2'], ['j2', [[330, 740], [470, 820], [560, 1000], [640, 1200]], 'mt00'], ['T10', [[590, 320], [640, 480], [780, 560]], 'j3'], ['j3', [], 'bd02'],
 ];
-const CAUSE = [['ja00', [[196, -1640], [186, -1710]], 'gwN'], ['ba21', [[1830, -254], [1900, -258]], 'gwE'], ['mt11', [[762, 1450], [764, 1520]], 'gwS'], ['ch00', [[-660, -858], [-720, -862]], 'gwW']].map(q => [...q, 'H']);
-const EXTRA = { gwN: [180, -1780], gwE: [1980, -260], gwS: [766, 1580], gwW: [-780, -864], j1: [-265, 670], j2: [200, 770], j3: [860, 430] };
+// Short roads inside the places that had none
+LINKS.push(['e1', [[1420, 874]], 'e2'], ['e3', [[330, 838]], 'e4'], ['e5', [[620, -318]], 'e6']);
+const EXTRA = { e1: [1280, 872], e2: [1560, 872], e3: [225, 845], e4: [452, 885], e5: [488, -262], e6: [752, -270], j1: [-265, 670], j2: [200, 770], j3: [860, 430] };
 export function growIsland(NODES, EDGES, URBAN) {
   Object.assign(NODES, EXTRA); const add = (a, b, u) => { EDGES.push([a, b]); if (u) URBAN.add(a + '-' + b); };
   for (const [k, , cx, cz, nx, nz] of TOWNS) { const at = (i, j) => k + i + j; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) NODES[at(i, j)] = [cx + (i - (nx - 1) / 2) * 68, cz + (j - (nz - 1) / 2) * 62]; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { if (i + 1 < nx) add(at(i, j), at(i + 1, j), 1); if (j + 1 < nz) add(at(i, j), at(i, j + 1), 1); } }
-  let n = 0; for (const [a, way, b, hw] of [...LINKS, ...CAUSE]) { const P = [NODES[a], ...way, NODES[b]], g = i => P[Math.max(0, Math.min(P.length - 1, i))]; let last = a; const cr = (p, q, r, s, t) => .5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t * t * t);
+  let n = 0; for (const [a, way, b, hw] of LINKS) { const P = [NODES[a], ...way, NODES[b]], g = i => P[Math.max(0, Math.min(P.length - 1, i))]; let last = a; const cr = (p, q, r, s, t) => .5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t * t * t);
     for (let i = 0; i < P.length - 1; i++) { const A = g(i), B = g(i + 1), m = Math.max(1, Math.round(Math.hypot(A[0] - B[0], A[1] - B[1]) / 58)); for (let q = 1; q <= m; q++) { if (i === P.length - 2 && q === m) break; const id = (hw || 'z') + 'v' + n++; NODES[id] = [0, 1].map(d => Math.round(cr(g(i - 1)[d], A[d], B[d], g(i + 2)[d], q / m) * 10) / 10); add(last, id); last = id; } } add(last, b); }
+}
+// ---------- Height of the drawing board ----------
+const clamp = v => v < 0 ? 0 : v > 1 ? 1 : v, lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, hyp = Math.hypot;
+const HILLS = [[-225, -262, 78, 18, 0], [262, -268, 84, 14, .2], [262, -130, 66, 12, .25], [390, 190, 190, 9, .55], [505, 268, 62, 9, .5], [300, 336, 78, 34, .06], [60, -235, 60, 12, 0], [-60, -240, 62, 14, 0], [-330, -90, 80, 16, 0], [-250, 130, 90, 15, 0], [-380, 130, 70, 13, 0], [-300, -170, 60, 12, 0], [170, 330, 80, 13, 0], [190, -300, 50, 9, 0], ...HILLS2];
+export const TOWNH = TOWNS.map(([, , x, z, a, b]) => [x, z, hyp(a * 34, b * 31) + 14]);
+export function rawH(x, z) {
+  let h = 0; for (const [a, b, r, H, flat] of HILLS) { const d = hyp(x - a, z - b) / r; if (d < 1) h = Math.max(h, H * (1 - smooth(flat, 1, d))); }
+  if (z > 205) h -= 13 * Math.exp(-(((x - 462) / 10) ** 2)) * smooth(205, 235, z) * smooth(360, 320, z);
+  for (const [a, b, r, H] of TOWNH) { const d = hyp(x - a, z - b); if (d < r + 70) h *= smooth(r, r + 70, d); } for (const [a, b, rx, rz] of TANKS) { const d = hyp((x - a) / rx, (z - b) / rz); if (d < 1.25) h = lerp(-3.4, h, smooth(.82, 1.25, d)); }
+  return lerp(h, -4, smooth(.93, 1.07, isleS(x, z)));
 }
 export const LOC2 = {
   kuru: [-300, -575], elephant: [-385, -680], chilaw: [-610, -790], anu: [96, -1130], jaffna: [300, -1462], kovil: [410, -1575], sigiri: [560, -1000], sigiriT: [560, -930], dambulla: [330, -590], polon: [950, -760], trinco: [1690, -1010], batti: [1690, -170], arugam: [1770, 520], badulla: [890, 190], worldsend: [720, 520], mattala: [1420, 850], hamban: [1300, 1160], matara: [830, 1420], gallefort: [200, 1415], hikka: [-510, 1120], kalutara: [-630, 600], ratna: [-60, 700], sinharaja: [330, 860], knuckles: [620, -330], mihintale: [195, -1010], lagoon: [1480, -300],

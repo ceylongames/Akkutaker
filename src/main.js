@@ -12,7 +12,7 @@ import { Foe, Ped, Player, initParticles, updateParticles, updateFx, collideVehi
 import { initGfx, sizeGfx, renderFrame, updateEnvMap, makeSky, skyU, GU, POST } from './gfx.js';
 import { stepProps, loose } from './physics.js';
 import { updateAI, setHeat, addVehicle } from './ai.js';
-import { initEngine, updateEngine, startMission, interact, cleanup, freeSpot, teleport, nextMain, next, fail } from './engine.js';
+import { initEngine, updateEngine, startMission, interact, skipDrive, cleanup, freeSpot, teleport, nextMain, next, fail } from './engine.js';
 import { R, roam, rest, JOBS, RACES, FISHING, EVENTS, bus } from './roam.js';
 import { workKey, begin, ACTS } from './acts.js';
 import { WU, waveY, ripple } from './water.js'; import * as FX from './fx.js'; import { shopU } from './shops.js'; import { FU } from './fx.js';
@@ -81,7 +81,7 @@ function pickMusic() { if (G.mode === 'prologue' || G.creditsOn && !AU.track) re
 // ---------- Input ----------
 const MAP = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', KeyE: 'e', KeyZ: 'rl', KeyX: 'rr' }; let eT = 0, eUsed = true, slamD = false;
 export function press(c) {
-  const p = G.player; if (G.mode === 'prologue') { if (c === 'Escape' || c === 'KeyX') UI.proSkip?.(); else if (c === 'KeyE' || c === 'Space' || c === 'Enter') UI.advance(); return; } if (G.mode !== 'play') { if (c === 'Escape') UI.hideModal(); return; } if (c === 'Escape') return UI.pause(); if (G.paused) return; if (UI.key(c)) return; if (c === 'KeyP') return UI.phone(!UI.phoneOpen); if (c === 'KeyM') { G.miniZoom = false; return UI.map(!UI.mapOpen); } if (UI.phoneOpen || p.hp <= 0) return;
+  const p = G.player; if (G.mode === 'prologue') { if (c === 'Escape' || c === 'KeyX') UI.proSkip?.(); else if (c === 'KeyE' || c === 'Space' || c === 'Enter') UI.advance(); return; } if (G.mode !== 'play') { if (c === 'Escape') UI.hideModal(); return; } if (c === 'Escape') return UI.pause(); if (G.paused) return; if (UI.key(c)) return; if (c === 'KeyP') return UI.phone(!UI.phoneOpen); if (c === 'KeyM') { G.miniZoom = false; return UI.map(!UI.mapOpen); } if (UI.phoneOpen || p.hp <= 0) return; if (c === 'KeyT' && skipDrive()) return;
   if (G.work && workKey(c)) return;
   if (gunKey(c)) return; if (c === 'KeyC') { G.rmb = true; return; } if (c === 'KeyF') { G.fight && G.foes.some(f => f.alive && dist(f, p) < 9) && !p.jumped ? p.dodge() : p.jump(); return; } if (c === 'KeyG') { p.party(); return; }
   if (G.m?.key && MAP[c]) { G.m.key(MAP[c]); } if (c === 'KeyE') { eT = G.t; slamD = false; eUsed = p.locked ? true : interact(); } if (c === 'KeyQ' && !p.locked) toggleAura(); if (c === 'Space') { const s = G.m?.s; if (s?.space && s.space() !== false) return; if (!p.locked) G.fight || p.veh ? p.attack() : p.jump(); }

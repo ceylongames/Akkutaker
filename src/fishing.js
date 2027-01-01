@@ -1,5 +1,5 @@
 // ============ FISHING: cast, wait, hook, fight, land ============
-import { UI, THREE, G, clamp, lerp, rand, pick, hyp, dist } from './config.js';
+import { UI, THREE, G, L, clamp, lerp, rand, pick, hyp, dist } from './config.js';
 import { AU } from './audio.js';
 import { scene, isWater, groundY, roadLift } from './world.js';
 import { burst, word, shake } from './entities.js';
@@ -15,7 +15,7 @@ export function fishMesh(f) {
 const Q = new THREE.Vector3(), rodG = new THREE.CylinderGeometry(.012, .045, 3.6, 7).translate(0, 1.8, 0), LN = 14;
 export const fishStep = {
   start(s) {
-    s.c = s.c || { x: 98, z: 152 }; s.R = s.far ? 120 : 21; s.got = 0; s.st = 'idle'; s.wy = s.far ? -1.1 : 1;
+    s.c = s.c || L([98, 152]); s.R = s.far ? 120 : 21; s.got = 0; s.st = 'idle'; s.wy = s.far ? -1.1 : groundY(s.c.x, s.c.z, 0) + 1;
     s.rod = new THREE.Group(); const m = new THREE.Mesh(rodG, new THREE.MeshStandardMaterial({ color: 0x8a5a2a, roughness: .5 })), r = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .1, 16).rotateZ(1.57), new THREE.MeshStandardMaterial({ color: 0x2a2d33, metalness: .7, roughness: .3 })); m.castShadow = true; r.position.set(0, .45, -.1); s.rod.add(m, r); s.reelM = r; s.rod.rotation.order = 'YXZ'; s.b = new THREE.Group(); const f = new THREE.Mesh(new THREE.SphereGeometry(.17, 16, 12), new THREE.MeshStandardMaterial({ color: 0xe8302a, roughness: .3 })), w = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .4, 6), new THREE.MeshStandardMaterial({ color: 0xffffff })); w.position.y = .26; s.b.add(f, w); s.b.visible = false; s.lp = new Float32Array(LN * 3); const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(s.lp, 3)); s.line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: 0xf4f7fa, transparent: true, opacity: .75 })); s.line.frustumCulled = false; s.line.visible = false;
     s.sh = Array.from({ length: 6 }, (_, i) => { const q = new THREE.Mesh(new THREE.SphereGeometry(.5, 12, 6), new THREE.MeshBasicMaterial({ color: 0x0c1c20, transparent: true, opacity: .42, depthWrite: false })); q.scale.set(.3, .02, 1.1); q.a = i * 1.05; q.sp = rand(.15, .4) * (i % 2 ? 1 : -1); q.rr = rand(.35, .8); return q; }); scene.add(s.rod, s.b, s.line, ...s.sh);
     s.space = () => { const p = G.player; if (p.veh || !this.near(s)) return false; if (s.st === 'idle') { s.st = 'charge'; s.pw = 0; } else if (s.st === 'wait' || s.st === 'nibble') { UI.toast(s.st === 'nibble' ? 'ඒ නිකං රස බැලුවා විතරයි! ඉවසපන්.' : 'කලින් වැඩියි! ආයෙ දාපන්.'); this.reset(s); } else if (s.st === 'bite') { s.st = 'fight'; s.ten = .45; s.sta = 1; s.dir = Math.random() < .5 ? -1 : 1; s.dt = rand(1, 2); s.D = s.D0 = Math.max(6, hyp(s.b.position.x - p.x, s.b.position.z - p.z)); s.slack = 0; const k = Math.random(), a = s.pwr > .72 ? .16 : .06; s.f = k < .08 ? FISH[6] : k < .12 ? FISH[7] : k < .12 + a ? FISH[5] : k < .3 + a ? FISH[4] : FISH[Math.random() * 4 | 0]; AU.reel(); shake(.3); word(p.x, p.y + 4, p.z, 'ඇමිණුණා!'); } };

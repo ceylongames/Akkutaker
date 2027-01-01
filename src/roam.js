@@ -1,7 +1,8 @@
 // ============ FREE ROAM: what there is to do between story missions, all over the island ============
 import { UI, G, L, LOC, clamp, rand, pick, hyp, dist, stars, rs, writeSave } from './config.js';
 import { AU } from './audio.js';
-import { TOWNS, SI, TANKS, LOC2 } from './island.js';
+import { TOWNS, SI, LOC2 } from './island.js';
+import { M as place, TANKW } from './lanka.js';
 import { deliver, act, MIS, say, go, get, fight, survive, race, qte, mash, choice, fx, drift, M } from './missions.js';
 import { scene, terrainH, groundY, collide, isWater, nearestEdge } from './world.js';
 import { nearRoad } from './ai.js';
@@ -37,7 +38,7 @@ export const JOBS = {
 // A repeatable street race in every town: twice round the block
 export const RACES = TOWNS.map(([k, , , , nx, nz], i) => { const r = []; for (let a = 0; a < nx; a++) r.push(k + a + '0'); for (let b = 1; b < nz; b++) r.push(k + (nx - 1) + b); for (let a = nx - 2; a >= 0; a--) r.push(k + a + (nz - 1)); for (let b = nz - 2; b > 0; b--) r.push(k + '0' + b); const lap = [...r.slice(1), r[0]], v = ['sports', 'bike', 'alto', 'tuk'][i % 4]; return { id: 'r-' + k, gig: true, tag: 'රේස් එක', n: SI[k] + ' රේස් එක', s: r[0], cash: 6000 + i * 400, resp: 10, subm: true, ch: 1, steps: [race([...lap, ...lap], SI[k] + ' රේස් එක: වට 2යි', { veh: v, rivals: [[v === 'sports' ? 'porsche' : v, .8], [v === 'sports' ? 'porsche' : v, .72]] })] }; });
 // Quiet fishing at the big reservoirs
-export const FISHING = [0, 1, 2, 4, 7, 10].map((i, n) => { const [x, z, rx, rz] = TANKS[i]; return { id: 'f-' + n, gig: true, tag: 'මාළු බෑම', n: 'වැවේ මාළු බෑම', s: null, tank: [x, z, rx, rz], cash: 4500, resp: 5, subm: true, ch: 1 }; });
+export const FISHING = TANKW.map((t, n) => ({ id: 'f-' + n, gig: true, tag: 'මාළු බෑම', n: t.n, s: null, tank: [t.x, t.z, t.rx, t.rz], cash: 4500, resp: 5, subm: true, ch: 1 }));
 
 // ---------- Hidden golden bananas ----------
 const solid = (x, z) => { const y = terrainH(x, z); return y < -.2 || collide(x, z, 1.4, y) || nearestEdge(x, z).d < 7; };
@@ -50,14 +51,14 @@ function makeGold() {
 export const goldCount = () => [Object.keys(G.save.gold || {}).length, gold?.length || 62];
 
 // ---------- Discovering places ----------
-export const AREAS = [...TOWNS.map(t => [t[0], SI[t[0]], t[2], t[3], Math.max(t[4], t[5]) * 34 + 25]), ['kandy', 'මහනුවර', 0, 0, 170], ['col', 'කොළඹ', -545, 20, 130], ['nuw', 'නුවරඑළිය', 404, 176, 45], ['ell', 'ඇල්ල', 420, 262, 45], ['sig', 'සීගිරිය', 560, -960, 75], ['wend', 'ලෝකාන්තය', 720, 520, 45], ['sinh', 'සිංහරාජය', 330, 860, 80], ['matt', 'මත්තල ගුවන් තොටුපළ', 1420, 830, 80], ['knu', 'නකල්ස් කඳුවැටිය', 620, -330, 90], ['mih', 'මිහින්තලේ', 195, -1010, 45], ['yal', 'යාල', 72, 338, 60], ['neg', 'මීගමුව', -640, -96, 45], ['adm', 'ශ්‍රී පාදය', 300, 320, 40]];
+export const AREAS = [...TOWNS.map(t => [t[0], SI[t[0]], t[2], t[3], Math.max(t[4], t[5]) * 34 + 25]), ['kandy', 'මහනුවර', 0, 0, 170], ['col', 'කොළඹ', -545, 20, 130], ['nuw', 'නුවරඑළිය', 404, 176, 45], ['ell', 'ඇල්ල', 420, 262, 45], ['sig', 'සීගිරිය', 560, -960, 75], ['wend', 'ලෝකාන්තය', 720, 520, 45], ['sinh', 'සිංහරාජය', 330, 860, 80], ['matt', 'මත්තල ගුවන් තොටුපළ', 1420, 830, 80], ['knu', 'නකල්ස් කඳුවැටිය', 620, -330, 90], ['mih', 'මිහින්තලේ', 195, -1010, 45], ['yal', 'යාල', 72, 338, 60], ['adm', 'ශ්‍රී පාදය', 300, 320, 40]].map(([k, n, x, z, r]) => [k, n, ...place(x, z), r]);
 const QUIP = { ...Object.fromEntries(DEST.map(d => ['d' + d.key, d.quip])), ku: 'ඇතාට ගරු කරන්න.', ch: 'හැම කකුළුවෙක්ම මහත්තයෙක්.', an: 'සෙරෙප්පු පරිස්සං.', ja: 'අඹ රසයි. අව්ව සැරයි.', da: 'ලූනු මිල: විචල්‍යයි.', po: 'රජවරු ගියා. ටුවරිස්ට් ආවා.', tr: 'බත් පාර්සලේ අතේම තියාගන්න.', ba: 'මාළුවො පවා සිංදු කියනවා.', ar: 'රැල්ල එනකං ඉමු.', bd: 'කෝච්චිය ළඟයි. පැය දෙකයි.', hm: 'වරාය ඇත. නැව් නැත.', mt: 'මී කිරි අගනුවර.', ga: '1588 ඉඳන් පාර්කින් නෑ.', hi: 'කැස්බෑවො නිදි.', ka: 'මැංගුස් වාරෙ.', ra: 'දිලිසෙන හැමදේම වීදුරු.', kandy: 'වැව් රවුමේ ආදරේ කරන්න එපා.', col: 'මුහුද නොමිලේ. පාර්කින් නෑ.', nuw: 'සීතලයි. තේ බීපන්.', ell: 'හැමෝම පාලමේ ෆොටෝ ගන්නවා.', sig: 'පඩි 1200යි. ලිෆ්ට් නෑ.', wend: 'මෙතනින් එහා මුකුත් නෑ.', sinh: 'කූඩැල්ලො සාදරයෙන් පිළිගනී.', matt: 'මොනරු ටර්මිනල් 1.', knu: 'සිග්නල් නෑ. සැනසීම තියෙනවා.', mih: 'තව පඩි.', yal: 'කොටියට කතා කරන්න එපා.', neg: 'මාළු සුවඳ නොමිලේ.', adm: 'නගින්න. දණිස්ස පස්සෙ බලමු.' };
 
 // ---------- Things that happen on the road ----------
 const rnd = () => { const k = pick(Object.keys(LOC2)); return k; };
 export const EVENTS = [
   at => ({ who: 'civ1', cry: 'හොරු! හොරු! මගේ මාළු පාන් ටික අරන් දුවනවෝ!', n: 'මාළු පාන් හොරු', cash: 3500, steps: [fight('thug', 2 + (Math.random() * 2 | 0), at, 'මාළු පාන් හොරුන්ට පාඩමක් දීපන්'), say('civ1:අනේ පුතේ උඹට පින්! මේ එකක් කාපන්. ටිකක් පෑගිලා.')] }),
-  at => { const to = Object.entries(LOC2).filter(([, p]) => { const d = hyp(p[0] - at[0], p[1] - at[1]); return d > 150 && d < 650; }), k = to.length ? pick(to)[0] : 'temple'; return { who: 'civ12', cry: 'Hello! ලිෆ්ට් එකක් දෙන්න පුළුවන්ද? බස් එක... නැති වුණා!', n: 'ලිෆ්ට් එකක්', cash: 6500, steps: [go(at, 'ටුවරිස්ට් අක්කව නග්ගගනින්'), go(k, 'එයා කියන තැනට ගෙනියපන්', { veh: 'car', pax: 'civ12' }), say('civ12:ස්තූතියි! ඔයා මෙච්චර වෙලා එක වචනයක්වත් කතා කළේ නෑ. හරිම සන්සුන්!')] }; },
+  at => { const to = Object.entries(LOC2).filter(([, p]) => { const d = hyp(p[0] - at[0], p[1] - at[1]); return d > 150; }).sort((a, b) => hyp(a[1][0] - at[0], a[1][1] - at[1]) - hyp(b[1][0] - at[0], b[1][1] - at[1])).slice(0, 3), k = pick(to)[0]; return { who: 'civ12', cry: 'Hello! ලිෆ්ට් එකක් දෙන්න පුළුවන්ද? බස් එක... නැති වුණා!', n: 'ලිෆ්ට් එකක්', cash: 6500, steps: [go(at, 'ටුවරිස්ට් අක්කව නග්ගගනින්'), go(k, 'එයා කියන තැනට ගෙනියපන්', { veh: 'car', pax: 'civ12' }), say('civ12:ස්තූතියි! ඔයා මෙච්චර වෙලා එක වචනයක්වත් කතා කළේ නෑ. හරිම සන්සුන්!')] }; },
   at => ({ who: 'civ11', cry: 'මල්ලි! බස් එක නැවතුණා! තල්ලුවක් දාපන්කෝ!', n: 'බස් එක තල්ලු කරපන්', cash: 3000, steps: [go(at, 'බස් එක ළඟට යපන්'), act('pull', 'බස් එක තල්ලු කරපන්', { title: 'එකයි... දෙකයි... තල්ලුව!', n: 22, anim: 'push' }, { push: true }), say('civ11:පණ ගැන්නුවා! ටිකට් එකට බාගයක් අඩු කරනවා!', 'civ11:ඉතුරු සල්ලි? ඊළඟ හෝල්ට් එකේදී දෙන්නං.')] }),
   at => ({ who: 'civ0', cry: 'ඌරො! මගේ වත්තට ඌරො පැනලා! බටු ටික ඉවරයි!', n: 'ඌරො පන්නපන්', cash: 3800, steps: [fight('boar', 3, at, 'වත්තට පැනපු ඌරො පන්නපන්'), say('civ0:උඹ ආවාම උන් දුවනවා! මට පොඩි පින්තූරයක් දීපන්, පඹයා වෙනුවට ගහන්න.')] }),
   at => ({ who: 'civ6', cry: 'අයියේ! මගේ සරුංගලේ කෑලි හැමතැනම හුළඟේ ගියා!', n: 'සරුංගල් කෑලි', cash: 2500, steps: [get(at, 4, '🪁', 'සරුංගල් කෑලි එකතු කරපන්', { spread: 20 }), say('civ6:තෑන්ක්ස් අයියේ! ලොකු වුණාම මාත් කළු කබායක් අඳිනවා!', 'akuteka:අම්මාගෙන්... අහලා.')] }),
@@ -65,7 +66,7 @@ export const EVENTS = [
   at => ({ who: 'civ4', cry: 'ආතල් එකේ ෆ්ලෙක්ස් කරන ජිම් කොල්ලො පාර අවහිර කරලා!', n: 'පාර අවහිරයි', cash: 4200, steps: [fight('bro', 3, at, 'පාර මැද පුෂ්අප් ගහන අයව අයින් කරපන්'), say('bro:බ්‍රෝ... අපි කාඩියෝ කළා විතරයි.')] }),
   at => ({ who: 'guru', cry: 'පුතා! උඹේ අනාගතේ මට පේනවා! රුපියල් දෙසීයයි!', n: 'පාර අයිනෙ සාත්තරේ', cash: 1500, steps: [go(at, 'සාත්තරකාරයා මුණගැහියන්'), choice('guru', 'මට පේනවා... ලොකු ගහක්... මදුරුවෙක්... තව විස්තර ඕනද?', [{ l: 'රු. 200 දෙන්න', cash: -200, say: ['guru:හවසට බත් කනවා! ෂුවර්ම ෂුවර්!', 'akuteka:...මූ නියම එකෙක්.'] }, { l: 'ඔරවන්න', resp: 5, say: ['guru:මට පේනවා... මම දුවනවා!'] }])] }),
 ];
-const nearest = (at, d) => { const l = Object.entries({ ...LOC }).filter(([k, p]) => Math.abs(p[0]) < 3000 && !['train', 'roof', 'yacht', 'ramp'].includes(k) && Math.abs(hyp(p[0] - at[0], p[1] - at[1]) - d) < d * .5); return l.length ? pick(l)[0] : 'kottu'; };
+const nearest = (at, d) => { const l = Object.entries({ ...LOC }).filter(([k, p]) => p[0] < 3000 && !['train', 'roof', 'yacht', 'ramp'].includes(k) && Math.abs(hyp(p[0] - at[0], p[1] - at[1]) - d) < d * .5); return l.length ? pick(l)[0] : 'kottu'; };
 
 // ---------- State ----------
 export const R = { t: 6, open: false, ev: null, evT: 70, sub: 0 };
@@ -73,7 +74,7 @@ export const rest = s => { R.t = s; R.open = false; };                    // sec
 export const openStory = quiet => { const n = nextMain(); if (!n || R.open) return; R.open = true; if (!quiet) { const w = caller(n); AU.sms(); UI.offer(w, n); } };
 export function caller(n) { for (const s of n.steps) for (const l of s.lines || (s.t === 'choice' || s.t === 'call' ? [s.who + ':'] : [])) { if (l[0] === '@') continue; const w = l.slice(0, l.indexOf(':')).replace('~', ''); if (!['narr', 'akkuwa', 'akuteka', 'police', 'swat', 'shadow', 'guard', 'mecha', 'phone', 'leopard'].includes(w)) return w; } return 'tharindu'; }
 export const fare = k => { const l = L(k), p = G.player; return Math.min(3500, Math.round((80 + dist(l, p) * .55) / 10) * 10); };
-export function bus(k, name) { const l = L(k), c = fare(k), p = G.player; if (G.m) return UI.toast('මුලින් මිෂන් එක ඉවර කරපන්.'); if (stars()) return UI.toast('පොලීසිය පස්සෙ එද්දි බස් එක නවත්තන්නෙ නෑ.'); if (G.save.cash < c) return UI.toast('සල්ලි මදි. කොන්දොස්තර හිනාවුණා.'); const d = dist(l, p); UI.phone(false); G.save.cash -= c; UI.money(-c); UI.fade(() => { p.exit(true); const q = freeSpot(l.x, l.z, 8, 3); teleport(q.x, q.z); G.hour = (G.hour + d / 450) % 24; G.envSnap = 5; AU.horn(); UI.toast(pick(['බස් එකේ ඉන්න තැනක් හම්බ වුණා. පුදුමයක්.', 'කොන්දොස්තර ඉතුරු සල්ලි දුන්නෙ නෑ.', 'ඇවිල්ලා! කකුල් දෙකම තාම තියෙනවා.'])); UI.place(name, 'බස් එකෙන් බැස්සා'); writeSave(); }); }
+export function bus(k, name) { const l = L(k), c = fare(k), p = G.player; if (G.m) return UI.toast('මුලින් මිෂන් එක ඉවර කරපන්.'); if (stars()) return UI.toast('පොලීසිය පස්සෙ එද්දි බස් එක නවත්තන්නෙ නෑ.'); if (G.save.cash < c) return UI.toast('සල්ලි මදි. කොන්දොස්තර හිනාවුණා.'); const d = dist(l, p); UI.phone(false); G.save.cash -= c; UI.money(-c); UI.fade(() => { p.exit(true); const q = freeSpot(l.x, l.z, 8, 3); teleport(q.x, q.z); G.hour = (G.hour + d / 1800) % 24; G.envSnap = 5; AU.horn(); UI.toast(pick(['බස් එකේ ඉන්න තැනක් හම්බ වුණා. පුදුමයක්.', 'කොන්දොස්තර ඉතුරු සල්ලි දුන්නෙ නෑ.', 'ඇවිල්ලා! කකුල් දෙකම තාම තියෙනවා.'])); UI.place(name, 'බස් එකෙන් බැස්සා'); writeSave(); }); }
 
 // ---------- Marks for the map and the ground rings ----------
 export function roamMarks(out) {
@@ -84,9 +85,9 @@ export function roamMarks(out) {
   for (const f of FISHING) { f.at ||= bank(f.tank); if (dist(f.at, p) < 900) out.push({ ...f.at, c: 'fish', def: f }); }
   if (R.ev) out.push({ x: R.ev.x, z: R.ev.z, c: 'ev', def: R.ev.def });
 }
-function bank([x, z, rx, rz]) { const a = Math.atan2(G.player.z - z, G.player.x - x); for (let i = 0; i < 64; i++) for (const b of [a + i * .1, a - i * .1]) { for (let q = 0; q < 26; q += 2) { const X = x + Math.cos(b) * (rx * .8 + q), Z = z + Math.sin(b) * (rz * .8 + q); if (!isWater(X, Z, 0) && terrainH(X, Z) > -.3) { if (!solidish(X, Z)) return { x: X, z: Z }; break; } } } return { x: x + rx, z }; }
+function bank([x, z, rx, rz]) { const a = Math.atan2(G.player.z - z, G.player.x - x); for (let i = 0; i < 64; i++) for (const b of [a + i * .1, a - i * .1]) { for (let q = 0; q < rx * .7; q += 4) { const X = x + Math.cos(b) * (rx * .6 + q), Z = z + Math.sin(b) * (rz * .6 + q); if (!isWater(X, Z, 0) && terrainH(X, Z) > -.3) { if (!solidish(X, Z)) return { x: X, z: Z }; break; } } } return { x: x + rx, z }; }
 const solidish = (x, z) => collide(x, z, 2, terrainH(x, z));
-for (const f of FISHING) Object.defineProperty(f, 'steps', { get: () => [{ t: 'fish', n: 6, text: 'වැවෙන් මාළු හයක් අල්ලපන්', c: { x: f.tank[0], z: f.tank[1] }, at: f.at, far: true }] });
+for (const f of FISHING) Object.defineProperty(f, 'steps', { get: () => [{ t: 'fish', n: 6, text: 'වැවෙන් මාළු හයක් අල්ලපන්', c: (([x, z]) => { const l = hyp(x - f.at.x, z - f.at.z) || 1; return { x: f.at.x + (x - f.at.x) / l * 60, z: f.at.z + (z - f.at.z) / l * 60 }; })(f.tank), at: f.at, far: true }] });
 
 export function endEvent() { R.ev?.npc?.remove(); R.ev = null; R.evT = rand(80, 150); }
 // ---------- Per-frame, only while no mission is running ----------

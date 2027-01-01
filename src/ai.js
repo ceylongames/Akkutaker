@@ -1,4 +1,5 @@
 // ============ AI: driving, traffic, police, pedestrians, wanted level ============
+import { coast } from './lanka.js';
 import { URBAN, UI, G, clamp, rand, pick, hyp, dist, angDiff, stars, OPT } from './config.js';
 import { edgesNear, nodes, edges, nearestEdge, route, losClear, terrainH, isWater, collide, groundY } from './world.js';
 import { Vehicle, Ped, Foe, inHide, SPEC } from './entities.js';
@@ -31,7 +32,7 @@ export function spawnNear(type, x, z, o) { let r = nearRoad(x, z), k = 0; while 
 function roadPoint(min, max) { const p = G.player, near = edgesNear(p.x, p.z); for (let i = 0; i < 14; i++) { const e = pick(near); if (!e) return null; const a = Math.random() < .5, l = lane(a ? e.a : e.b, a ? e.b : e.a, rand(6, e.len - 6)), d = hyp(l.x - p.x, l.z - p.z); if (d > min && d < max && (d > min + 45 || (l.x - p.x) * Math.sin(G.camYaw) + (l.z - p.z) * Math.cos(G.camYaw) < 0) && !G.vehicles.some(v => hyp(v.x - l.x, v.z - l.z) < 12)) return { ...l, a: a ? e.a : e.b, b: a ? e.b : e.a }; } return null; }
 const TT = ['tuk', 'tuk', 'tuk', 'tuk', 'car', 'car', 'car', 'alto', 'alto', 'suv', 'bus', 'bus', 'van', 'bike', 'bike', 'scooter', 'scooter', 'bullet', 'classic', 'beetle', 'pickup', 'pickup', 'tipper', 'ambulance', 'dirt', 'racebike', 'muscle'], TR = ['tractor', 'tractor', 'tipper', 'pickup', 'dirt', 'classic', 'tuk', 'bike', 'bus'];
 const FAST = { racebike: 14, muscle: 7, bus: 7, ambulance: 8, tractor: -5, classic: -2, scooter: -1 };
-const crowd = (x, z) => pick(z < -1300 ? ['civ0', 'civ1', 'civ2', 'civ4', 'civ7', 'civ9', 'civ10', 'civ14'] : Math.abs(x - 1690) < 160 && z > 300 || x < -380 && z > 900 ? ['civ4', 'civ5', 'civ6', 'civ12', 'civ13', 'civ3', 'civ0'] : x < -430 ? ['civ2', 'civ3', 'civ4', 'civ5', 'civ8', 'civ8', 'civ14', 'civ10', 'civ12'] : ['civ0', 'civ1', 'civ2', 'civ3', 'civ4', 'civ6', 'civ7', 'civ9', 'civ11', 'civ13', 'civ14']);
+const crowd = (x, z) => pick(z < -11000 ? ['civ0', 'civ1', 'civ2', 'civ4', 'civ7', 'civ9', 'civ10', 'civ14'] : coast(x, z) < 400 && z > 8000 ? ['civ4', 'civ5', 'civ6', 'civ12', 'civ13', 'civ3', 'civ0'] : hyp(x + 20000, z - 7900) < 700 ? ['civ2', 'civ3', 'civ4', 'civ5', 'civ8', 'civ8', 'civ14', 'civ10', 'civ12'] : ['civ0', 'civ1', 'civ2', 'civ3', 'civ4', 'civ6', 'civ7', 'civ9', 'civ11', 'civ13', 'civ14']);
 let sT = 0, pT = 0, cT = 0;
 export function updateAI(dt) {
   const p = G.player, set = p.x > 20000 || G.arena?.set;

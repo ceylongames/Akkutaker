@@ -19,7 +19,7 @@ window.runBot = async (ids, maxSim = 420) => {
           else if (s.t === 'get') { G.keys.e = false; off(); if (s.load) { at(s.dp.x, s.dp.z); E(); } else { const o = s.spots.find(o => !o.done); if (o) { at(o.x + (s.run === 'peacock' ? 3 : s.act === 'photo' ? 8 : 0), o.z); if (s.run === 'peacock' || s.hold) G.keys.e = true; else E(); } } }
           else if (s.t === 'deliver') { const o = s.st ? s.A[s.k] : s.S; if (!o || s.fl) {} else if (s.mode === 'toss') { if (p.veh !== s.v) { off(); p.enter(s.v); } else { at(o.x + 7, o.z); if (stT % 6 === 0) A.press('Space'); } } else { off(); at(o.x, o.z); E(); } }
           else if (s.t === 'act') { off(); at(s.o.x, s.o.z); E(); }
-          else if (s.t === 'fish') { off(); if (s.st === 'idle') s.far ? at(s.at.x, s.at.z) : at(98, 134); auto(A.fishStep.auto(s)); }
+          else if (s.t === 'fish') { off(); if (s.st === 'idle') s.far ? at(s.at.x, s.at.z) : (({ x, z }) => at(x, z))(A.L([98, 134])); auto(A.fishStep.auto(s)); }
           else if (s.v && !s.v.gone && p.veh !== s.v && !(s.t === 'race' && s.cd > 0)) { p.veh && p.exit(true); p.enter(s.v); if (s.heat && s.t === 'go') G.heat = 0; }
           else if (s.t === 'go' && s.dest) { if (s.foot && v) p.exit(true); if (s.noRest) { G.keys.up = true; G.camYaw = Math.atan2(s.dest.x - p.x, s.dest.z - p.z); } else if (stT > 40) at(s.dest.x, s.dest.z); }
           else if (s.t === 'fight' || s.t === 'survive') { if (!s.on) { v && p.exit(true); at(s.c.x, s.c.z); } else for (const f of s.foes) if (f.alive && stT % 6 === 0) f.hurt(60, p, 2); if (s.t === 'survive' && s.on) { s.left -= .4; if (Math.hypot(p.x - s.c.x, p.z - s.c.z) > 30) at(s.c.x, s.c.z); } }
@@ -30,7 +30,7 @@ window.runBot = async (ids, maxSim = 420) => {
           else if (s.t === 'mash') { if (stT % 2) s.space(); }
           else if (s.t === 'bush') { v && p.exit(true); at(s.d.x, s.d.z); if (s.near && !s.busy) A.press('KeyE'); }
           else if (s.t === 'jump') { if (!s.fly && s.v) { s.v.h = s.rp.h; s.v.x = s.rp.x + 3; s.v.z = s.rp.z; s.v.vx = -35; s.v.vz = 0; } }
-          else if (s.t === 'drift' && s.v) { if (Math.hypot(s.v.x - s.c.x, s.v.z - s.c.z) > 50) at(s.c.x, s.c.z); s.v.w = 0; s.v.vx = Math.sin(s.v.h) * 9 + Math.cos(s.v.h) * 7; s.v.vz = Math.cos(s.v.h) * 9 - Math.sin(s.v.h) * 7; }
+          else if (s.t === 'drift' && s.v) { s.v.hp = s.v.max; if (Math.hypot(s.v.x - s.c.x, s.v.z - s.c.z) > 50) at(s.c.x, s.c.z); s.v.w = 0; s.v.vx = Math.sin(s.v.h) * 9 + Math.cos(s.v.h) * 7; s.v.vz = Math.cos(s.v.h) * 9 - Math.sin(s.v.h) * 7; }
         }
         if (fine) { A.tick(1 / 30); sim += 1 / 30; } else { tick(2); sim += .1; } if (!fine) G.keys.up = false; fine = 0; if (performance.now() - real > 25) { await sleep(0); real = performance.now(); }
       }
